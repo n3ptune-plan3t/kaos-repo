@@ -1,0 +1,71 @@
+pkgname=scroll
+pkgver=1.13.r8786.f6b9f98
+pkgrel=1
+pkgdesc='Fork of the sway Wayland compositor with a scrolling layout like PaperWM or niri (git version)'
+arch=('x86_64')
+url='https://github.com/dawsers/scroll'
+license=('MIT')
+depends=('cairo' 'gdk-pixbuf2' 'json-c' 'libdrm' 'libevdev' 'libinput' 'libxcb'
+         'libxkbcommon' 'pango' 'pcre2' 'pixman' 'wayland' 'xcb-util-wm'
+         'xcb-util-renderutil' 'lua' 'lcms2' 'libglvnd' 'mesa' 'seatd'
+         'vulkan-loader' 'libdisplay-info' 'hwdata' 'systemd-dinit')
+makedepends=('git' 'meson' 'scdoc' 'wayland-protocols' 'vulkan-headers'
+             'glslang' 'xorgproto' 'xwayland')
+optdepends=('dbus: D-Bus activation environment'
+            'dinit: user service manager'
+            'xdg-desktop-portal-wlr: screen capture'
+            'xdg-desktop-portal-kde: default portal backend'
+            'xdg-desktop-portal-gtk: portal fallback'
+            'xwayland: X11 application support')
+provides=('scroll' 'wayland-compositor')
+
+source=("scroll::git+${url}.git#commit=f6b9f98eb607d7e767bc29c4f121a847e598bc06"
+        '50-dinit-user.conf'
+        '60-kaos-keybinds.conf'
+        'environment'
+        'scroll-portals.conf'
+        'scroll-session')
+b2sums=('SKIP'
+        'ed3b012027f37403325c45d3d7d1e969104b972f940c85427303ecedf0a8b6ded837112652124657e34c721226163108bbaaea60015e32ab16ce694b6ad0f51f'
+        'c0303de03c616b5666a37200b56afb7c7217cd31de0ce8f8fd4ad93bc984d747d99a6cfe58443225b4cd110fa950a072cb8fca4c020fbf48e0c22368fb253f25'
+        '150555a677ab6126869b704bf9f9ff16a333fbce7bc3a357fe0b3daa08a81ebaa15e8ef2cea8e6c1d4dffd259f16dccc6a37b7a580f775188696394e89669542'
+        'e63ae6121cb10c061cb358209ff17bf58be9a6f7e6c17e14efa48fab42b6f3505c9d318b735ac9c6f471adea236de1594ca554816b56bbeb1a038347a2be9602'
+        'bf1db6c93b20ef032b9e52d82490f81fa64e39bb6b5d6a744f0088eaed362362b463a9bedbf14b72414f9ddf084a555f6765439eca93ebeb5ee64677418c46d1')
+
+pkgver() {
+  cd "$srcdir/scroll"
+  local _ver
+  _ver=$(sed -n "s/^\tversion: '\([0-9.]*\)\(-dev\)\?',.*/\1/p" meson.build | head -n1)
+  printf '%s.r%s.%s' "$_ver" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$srcdir/scroll"
+  # Upstream ships the config.d include commented out; enable it so the KaOS drop-ins load for everyone.
+  sed -i 's|^# include @sysconfdir@/scroll/config.d/\*|include @sysconfdir@/scroll/config.d/*|' config.in
+}
+
+build() {
+  meson setup build scroll \
+    --prefix=/usr --libexecdir=lib --sbindir=bin --buildtype=plain \
+    --wrap-mode=nodownload -Db_lto=true -Db_pie=true \
+    -Dwerror=false -Db_ndebug=true \
+    -Dsd-bus-provider=libsystemd
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+
+  install -Dm644 scroll/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 scroll/README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+
+  # dinit session integration
+  install -Dm644 50-dinit-user.conf -t "$pkgdir/etc/scroll/config.d/"
+  install -Dm644 60-kaos-keybinds.conf -t "$pkgdir/etc/scroll/config.d/"
+  install -Dm644 environment "$pkgdir/etc/scroll/environment"
+  install -Dm644 scroll-portals.conf -t "$pkgdir/usr/share/xdg-desktop-portal/"
+  install -Dm755 scroll-session -t "$pkgdir/usr/bin/"
+  sed -i 's|^Exec=scroll$|Exec=scroll-session|' \
+    "$pkgdir/usr/share/wayland-sessions/scroll.desktop"
+}

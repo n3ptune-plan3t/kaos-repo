@@ -1,0 +1,21 @@
+#!/bin/sh
+# Session environment: system defaults, then per-user overrides.
+[ -r /etc/scroll/environment ] && . /etc/scroll/environment
+[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/scroll/environment" ] && \
+  . "${XDG_CONFIG_HOME:-$HOME/.config}/scroll/environment"
+
+scroll "$@" &
+pid=$!
+trap 'kill -TERM "$pid" 2>/dev/null' TERM HUP INT
+wait "$pid"
+status=$?
+if kill -0 "$pid" 2>/dev/null; then
+  wait "$pid"
+  status=$?
+fi
+
+dinitctl --user --quiet unsetenv WAYLAND_DISPLAY DISPLAY SCROLLSOCK XDG_CURRENT_DESKTOP 2>/dev/null
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+  dbus-update-activation-environment WAYLAND_DISPLAY= DISPLAY= SCROLLSOCK= XDG_CURRENT_DESKTOP=
+fi
+exit "$status"
