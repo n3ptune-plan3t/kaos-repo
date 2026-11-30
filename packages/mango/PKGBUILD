@@ -1,6 +1,6 @@
 pkgname=mango
-pkgver=0.19.4
-pkgrel=2
+pkgver=0.19.6
+pkgrel=1
 pkgdesc='Practical, lightweight dwl-based Wayland compositor'
 arch=('x86_64')
 url='https://github.com/mangowm/mango'
@@ -10,7 +10,7 @@ depends=('wlroots' 'scenefx' 'cjson' 'wayland' 'libdrm' 'libinput' 'libxkbcommon
          'xwayland' 'xdg-desktop-portal-wlr')
 makedepends=('meson' 'ninja' 'wayland-protocols' 'pkg-config')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/mangowm/mango/archive/refs/tags/$pkgver.tar.gz")
-sha256sums=('c4573ab52e76d38850d2b5e6982fcf16ee1f664cb327bd88a5b05f26676642fa')
+sha256sums=('76e0341b370654c2cbd35333d306b4e2b8422ec19f5acd3eb1372d7a175dc79a')
 
 build() {
   meson setup build "$pkgname-$pkgver" \
