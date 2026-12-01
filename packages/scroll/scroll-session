@@ -1,9 +1,69 @@
 #!/bin/sh
+
 # Session environment: system defaults, then per-user overrides.
 [ -r /etc/scroll/environment ] && . /etc/scroll/environment
 [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/scroll/environment" ] && \
   . "${XDG_CONFIG_HOME:-$HOME/.config}/scroll/environment"
 
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-scroll}"
+export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-scroll}"
+
+cleanup() {
+  dinitctl --user --quiet stop scroll.target 2>/dev/null
+  dinitctl --user --quiet unsetenv \
+    WAYLAND_DISPLAY \
+    DISPLAY \
+    SCROLLSOCK \
+    XDG_CURRENT_DESKTOP \
+    XDG_SESSION_DESKTOP \
+    XDG_SESSION_TYPE \
+    QT_QPA_PLATFORM \
+    QT_QPA_PLATFORMTHEME 2>/dev/null
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment \
+      WAYLAND_DISPLAY= \
+      DISPLAY= \
+      SCROLLSOCK= \
+      XDG_CURRENT_DESKTOP= \
+      XDG_SESSION_DESKTOP= \
+      XDG_SESSION_TYPE= \
+      QT_QPA_PLATFORM= \
+      QT_QPA_PLATFORMTHEME=
+  fi
+}
+
+# Use dinit supervision when user dinit is active and no custom CLI flags are passed
+if [ $# -eq 0 ] && command -v dinitctl >/dev/null 2>&1 && dinitctl --user list >/dev/null 2>&1; then
+  # Import login/TTY and /etc/scroll/environment variables into user dinit
+  dinitctl --user setenv \
+    XDG_CURRENT_DESKTOP \
+    XDG_SESSION_DESKTOP \
+    XDG_SESSION_TYPE \
+    XDG_SEAT \
+    XDG_VTNR \
+    XDG_RUNTIME_DIR \
+    DBUS_SESSION_BUS_ADDRESS \
+    PATH \
+    QT_QPA_PLATFORM \
+    QT_QPA_PLATFORMTHEME 2>/dev/null
+
+  trap 'cleanup; exit 0' TERM HUP INT
+
+  if dinitctl --user start scroll.target; then
+    while dinitctl --user is-started scroll >/dev/null 2>&1; do
+      sleep 1
+    done
+    status=0
+  else
+    status=$?
+  fi
+
+  cleanup
+  exit "$status"
+fi
+
+# Fallback: direct unsupervised launch (when custom args are passed or dinit --user is absent)
 scroll "$@" &
 pid=$!
 trap 'kill -TERM "$pid" 2>/dev/null' TERM HUP INT
@@ -14,8 +74,5 @@ if kill -0 "$pid" 2>/dev/null; then
   status=$?
 fi
 
-dinitctl --user --quiet unsetenv WAYLAND_DISPLAY DISPLAY SCROLLSOCK XDG_CURRENT_DESKTOP 2>/dev/null
-if command -v dbus-update-activation-environment >/dev/null 2>&1; then
-  dbus-update-activation-environment WAYLAND_DISPLAY= DISPLAY= SCROLLSOCK= XDG_CURRENT_DESKTOP=
-fi
+cleanup
 exit "$status"

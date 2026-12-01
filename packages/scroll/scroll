@@ -1,0 +1,5 @@
+type = process
+command = /usr/bin/scroll
+ready-notification = pipefd:SCROLL_NOTIFY_FD
+waits-for = dbus
+smooth-recovery = true

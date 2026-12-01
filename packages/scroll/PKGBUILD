@@ -1,6 +1,6 @@
 pkgname=scroll
 pkgver=1.13.r8786.f6b9f98
-pkgrel=3
+pkgrel=4
 pkgdesc='Fork of the sway Wayland compositor with a scrolling layout like PaperWM or niri (git version)'
 arch=('x86_64')
 url='https://github.com/dawsers/scroll'
@@ -21,16 +21,18 @@ provides=('scroll' 'wayland-compositor')
 
 source=("scroll::git+${url}.git#commit=f6b9f98eb607d7e767bc29c4f121a847e598bc06"
         '50-dinit-user.conf'
-        '60-kaos-keybinds.conf'
         'environment'
         'scroll-portals.conf'
-        'scroll-session')
+        'scroll-session'
+        'scroll'
+        'scroll.target')
 b2sums=('SKIP'
         'ed3b012027f37403325c45d3d7d1e969104b972f940c85427303ecedf0a8b6ded837112652124657e34c721226163108bbaaea60015e32ab16ce694b6ad0f51f'
-        'c0303de03c616b5666a37200b56afb7c7217cd31de0ce8f8fd4ad93bc984d747d99a6cfe58443225b4cd110fa950a072cb8fca4c020fbf48e0c22368fb253f25'
         '150555a677ab6126869b704bf9f9ff16a333fbce7bc3a357fe0b3daa08a81ebaa15e8ef2cea8e6c1d4dffd259f16dccc6a37b7a580f775188696394e89669542'
         'e8798f1aa0f28fe0143b052914647ac7aef69830e3a9f98190770bf96a525a3022f41314d7fa3c596dd2742a54c4d9c35a5bee37a8b6f7c6f45d4eabbe2a383e'
-        'bf1db6c93b20ef032b9e52d82490f81fa64e39bb6b5d6a744f0088eaed362362b463a9bedbf14b72414f9ddf084a555f6765439eca93ebeb5ee64677418c46d1')
+        'bf1db6c93b20ef032b9e52d82490f81fa64e39bb6b5d6a744f0088eaed362362b463a9bedbf14b72414f9ddf084a555f6765439eca93ebeb5ee64677418c46d1'
+        '3e8d736dcd3ab7d4cdd6274318dff53bea1d856e7be0d23a08a43cc6bba7cafb8d7bd3871c680f6dd0ee2bb043a2e6b44953a6b146b2785b2bbd81cc309e03dc'
+        '4e5ba9af194fb924273a7c60330f07769b9c862f89e03213f0abef75a69f423a3b1b99310197c42a43ac179e46c73f970a3b57adfa991dbd24d73301b0c8c56d')
 
 pkgver() {
   cd "$srcdir/scroll"
@@ -41,8 +43,12 @@ pkgver() {
 
 prepare() {
   cd "$srcdir/scroll"
-  # Upstream ships the config.d include commented out; enable it so the KaOS drop-ins load for everyone.
-  sed -i 's|^# include @sysconfdir@/scroll/config.d/\*|include @sysconfdir@/scroll/config.d/*|' config.in
+
+  # Comment out the default swaybar/scrollbar block (since noctalia is used)
+  sed -i '/^bar {/,/^}/s/^/# /' config.in
+
+  # Enable /etc/scroll/config.d/* drop-ins, and append KaOS defaults
+  sed -i 's|^# include @sysconfdir@/scroll/config.d/\*|### !! IMPORTANT do not comment out the following line\ninclude @sysconfdir@/scroll/config.d/*\n\n## KaOS defaults\nseat * xcursor_theme breeze_cursors 24\nexec dex --autostart --environment scroll\nexec noctalia|' config.in
 }
 
 build() {
@@ -62,10 +68,12 @@ package() {
 
   # dinit session integration
   install -Dm644 50-dinit-user.conf -t "$pkgdir/etc/scroll/config.d/"
-  install -Dm644 60-kaos-keybinds.conf -t "$pkgdir/etc/scroll/config.d/"
   install -Dm644 environment "$pkgdir/etc/scroll/environment"
   install -Dm644 scroll-portals.conf -t "$pkgdir/usr/share/xdg-desktop-portal/"
   install -Dm755 scroll-session -t "$pkgdir/usr/bin/"
   sed -i 's|^Exec=scroll$|Exec=scroll-session|' \
     "$pkgdir/usr/share/wayland-sessions/scroll.desktop"
+
+  install -Dm644 "${srcdir}/scroll" "${pkgdir}/etc/dinit.d/user/scroll"
+  install -Dm644 "${srcdir}/scroll.target" "${pkgdir}/etc/dinit.d/user/scroll.target"
 }
