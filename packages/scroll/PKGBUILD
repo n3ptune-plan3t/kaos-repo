@@ -1,7 +1,7 @@
 pkgname=scroll
-pkgver=1.13.r8786.f6b9f98
-pkgrel=4
-pkgdesc='Fork of the sway Wayland compositor with a scrolling layout like PaperWM or niri (git version)'
+pkgver=1.12.22
+pkgrel=1
+pkgdesc='Fork of the sway Wayland compositor with a scrolling layout like PaperWM or niri'
 arch=('x86_64')
 url='https://github.com/dawsers/scroll'
 license=('MIT')
@@ -9,7 +9,7 @@ depends=('cairo' 'gdk-pixbuf2' 'json-c' 'libdrm' 'libevdev' 'libinput' 'libxcb'
          'libxkbcommon' 'pango' 'pcre2' 'pixman' 'wayland' 'xcb-util-wm'
          'xcb-util-renderutil' 'lua' 'lcms2' 'libglvnd' 'mesa' 'seatd'
          'vulkan-loader' 'libdisplay-info' 'hwdata' 'systemd-dinit')
-makedepends=('git' 'meson' 'scdoc' 'wayland-protocols' 'vulkan-headers'
+makedepends=('meson' 'scdoc' 'wayland-protocols' 'vulkan-headers'
              'glslang' 'xorgproto' 'xwayland')
 optdepends=('dbus: D-Bus activation environment'
             'dinit: user service manager'
@@ -19,30 +19,23 @@ optdepends=('dbus: D-Bus activation environment'
             'xwayland: X11 application support')
 provides=('scroll' 'wayland-compositor')
 
-source=("scroll::git+${url}.git#commit=f6b9f98eb607d7e767bc29c4f121a847e598bc06"
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz"
         '50-dinit-user.conf'
         'environment'
         'scroll-portals.conf'
         'scroll-session'
         'scroll'
         'scroll.target')
-b2sums=('SKIP'
-        'ed3b012027f37403325c45d3d7d1e969104b972f940c85427303ecedf0a8b6ded837112652124657e34c721226163108bbaaea60015e32ab16ce694b6ad0f51f'
-        '150555a677ab6126869b704bf9f9ff16a333fbce7bc3a357fe0b3daa08a81ebaa15e8ef2cea8e6c1d4dffd259f16dccc6a37b7a580f775188696394e89669542'
-        'e8798f1aa0f28fe0143b052914647ac7aef69830e3a9f98190770bf96a525a3022f41314d7fa3c596dd2742a54c4d9c35a5bee37a8b6f7c6f45d4eabbe2a383e'
-        'bf1db6c93b20ef032b9e52d82490f81fa64e39bb6b5d6a744f0088eaed362362b463a9bedbf14b72414f9ddf084a555f6765439eca93ebeb5ee64677418c46d1'
-        '3e8d736dcd3ab7d4cdd6274318dff53bea1d856e7be0d23a08a43cc6bba7cafb8d7bd3871c680f6dd0ee2bb043a2e6b44953a6b146b2785b2bbd81cc309e03dc'
-        '4e5ba9af194fb924273a7c60330f07769b9c862f89e03213f0abef75a69f423a3b1b99310197c42a43ac179e46c73f970a3b57adfa991dbd24d73301b0c8c56d')
-
-pkgver() {
-  cd "$srcdir/scroll"
-  local _ver
-  _ver=$(sed -n "s/^\tversion: '\([0-9.]*\)\(-dev\)\?',.*/\1/p" meson.build | head -n1)
-  printf '%s.r%s.%s' "$_ver" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
-}
+sha256sums=('0143a3db874d0b99bc94fa284b0ea9ea5005027e8286e8dab140c459b9c17642'
+            '36922eafce5a24efebb960cc4ce04d33ab6d3a0f9ee00d077dff9c273a0bb65d'
+            '703e2a17b65a30c1db432014b77710e2dfc0b55f075928617e00cd1ddd3ed456'
+            '78aa9717b362028de392593ca8fb5664c53f531417505bac6431e9ca3bf1fb20'
+            '03d0a2c256d4d7db9350c28309628ebb8ca04fcad75e948b64d2968eb794adbf'
+            'e0fba5ac4e0a8f690133c975250f38b530edcb59f026a403cd9d5f5edaa39144'
+            'f11fb51691660b0dc79cec66c8354a067fed92f11d449360f134c9bc072990a6')
 
 prepare() {
-  cd "$srcdir/scroll"
+  cd "$srcdir/$pkgname-$pkgver"
 
   # Comment out the default swaybar/scrollbar block (since noctalia is used)
   sed -i '/^bar {/,/^}/s/^/# /' config.in
@@ -52,7 +45,7 @@ prepare() {
 }
 
 build() {
-  meson setup build scroll \
+  meson setup build "$pkgname-$pkgver" \
     --prefix=/usr --libexecdir=lib --sbindir=bin --buildtype=plain \
     --wrap-mode=nodownload -Db_lto=true -Db_pie=true \
     -Dwerror=false -Db_ndebug=true \
@@ -63,8 +56,8 @@ build() {
 package() {
   meson install -C build --destdir "$pkgdir"
 
-  install -Dm644 scroll/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 scroll/README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$pkgname-$pkgver/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
 
   # dinit session integration
   install -Dm644 50-dinit-user.conf -t "$pkgdir/etc/scroll/config.d/"
