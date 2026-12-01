@@ -1,6 +1,6 @@
 pkgname=scroll
 pkgver=1.12.22
-pkgrel=1
+pkgrel=2
 pkgdesc='Fork of the sway Wayland compositor with a scrolling layout like PaperWM or niri'
 arch=('x86_64')
 url='https://github.com/dawsers/scroll'
@@ -30,9 +30,9 @@ sha256sums=('0143a3db874d0b99bc94fa284b0ea9ea5005027e8286e8dab140c459b9c17642'
             '36922eafce5a24efebb960cc4ce04d33ab6d3a0f9ee00d077dff9c273a0bb65d'
             '703e2a17b65a30c1db432014b77710e2dfc0b55f075928617e00cd1ddd3ed456'
             '78aa9717b362028de392593ca8fb5664c53f531417505bac6431e9ca3bf1fb20'
-            '03d0a2c256d4d7db9350c28309628ebb8ca04fcad75e948b64d2968eb794adbf'
-            'e0fba5ac4e0a8f690133c975250f38b530edcb59f026a403cd9d5f5edaa39144'
-            'f11fb51691660b0dc79cec66c8354a067fed92f11d449360f134c9bc072990a6')
+            '3c0e62e13c110d61eb6ef2491a30274658945fb54e0b90a0443d5fdc6d97b809'
+            'e7164977e81dc6d0b694aad6da915a8f3e8a89e2208982e3680251d43f67c5c0'
+            '476b8ca5ef07ff13905b5ad0e5821aafb9df5052755135f418ac4cc483c63fea')
 
 prepare() {
   cd "$srcdir/$pkgname-$pkgver"

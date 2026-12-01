@@ -35,18 +35,18 @@ cleanup() {
 
 # Use dinit supervision when user dinit is active and no custom CLI flags are passed
 if [ $# -eq 0 ] && command -v dinitctl >/dev/null 2>&1 && dinitctl --user list >/dev/null 2>&1; then
-  # Import login/TTY and /etc/scroll/environment variables into user dinit
-  dinitctl --user setenv \
-    XDG_CURRENT_DESKTOP \
-    XDG_SESSION_DESKTOP \
-    XDG_SESSION_TYPE \
-    XDG_SEAT \
-    XDG_VTNR \
-    XDG_RUNTIME_DIR \
-    DBUS_SESSION_BUS_ADDRESS \
-    PATH \
-    QT_QPA_PLATFORM \
-    QT_QPA_PLATFORMTHEME 2>/dev/null
+  # Import the whole login environment into user dinit (same approach as
+  # niri-session): XDG_SESSION_ID, XDG_VTNR, XDG_SEAT, LANG, PATH, ...
+  awk 'BEGIN{for(v in ENVIRON) if (v != "AWKPATH" && v != "AWKLIBPATH") print v}' 2>/dev/null | \
+    xargs dinitctl --quiet --user setenv 2>/dev/null
+
+  # dbus may already be running, so update its activation environment too
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --all >/dev/null 2>&1
+  fi
+
+  # Directory for the logfile declared in the scroll service
+  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/scroll"
 
   trap 'cleanup; exit 0' TERM HUP INT
 

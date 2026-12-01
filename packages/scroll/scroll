@@ -1,5 +1,7 @@
-type = process
-command = /usr/bin/scroll
-ready-notification = pipefd:SCROLL_NOTIFY_FD
-waits-for = dbus
-smooth-recovery = true
+type               = process
+command            = /usr/bin/scroll
+restart            = false
+working-dir        = $HOME
+ready-notification = pipevar:SCROLL_NOTIFY_FD
+logfile            = $HOME/.local/share/scroll/scroll.log
+depends-on:         dbus
