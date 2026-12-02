@@ -1,0 +1,34 @@
+pkgname=nwg-look
+pkgver=1.2.1
+pkgrel=1
+pkgdesc="GTK3 settings editor adapted to work in the Wayland environment"
+arch=('x86_64')
+url="https://github.com/nwg-piotr/nwg-look"
+license=('MIT')
+depends=('gtk3' 'glib2' 'libcanberra' 'gsettings-desktop-schemas')
+makedepends=('go' 'gcc' 'pkgconf' 'gobject-introspection' 'cairo' 'pango' 'gdk-pixbuf2')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/v${pkgver}.tar.gz")
+sha256sums=('1c66053f559f1756b18b615987a450433117c6b6c08759debdef94b6fd906480')
+
+prepare() {
+    cd "${pkgname}-${pkgver}"
+    export GOPATH="${srcdir}/gopath"
+    go mod download
+}
+
+build() {
+    cd "${pkgname}-${pkgver}"
+    export GOPATH="${srcdir}/gopath"
+    export CGO_CPPFLAGS="${CPPFLAGS}"
+    export CGO_CFLAGS="${CFLAGS}"
+    export CGO_CXXFLAGS="${CXXFLAGS}"
+    export CGO_LDFLAGS="${LDFLAGS}"
+    export GOFLAGS="-buildmode=pie -trimpath -mod=readonly -modcacherw"
+    go build -o bin/${pkgname} .
+}
+
+package() {
+    cd "${pkgname}-${pkgver}"
+    make DESTDIR="${pkgdir}" PREFIX=/usr install
+    # go module cache is read-only by default; harmless with -modcacherw
+}
