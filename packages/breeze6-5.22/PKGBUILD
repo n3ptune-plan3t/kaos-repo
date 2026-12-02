@@ -1,6 +1,6 @@
 pkgname=breeze6-5.22
 pkgver=5.22.5.r0
-pkgrel=2
+pkgrel=3
 pkgdesc='Breeze 5.22 colors, Qt6 style, cursors, Plasma desktop themes and GTK 2/3/4 themes'
 arch=('x86_64')
 url='https://github.com/n3ptune-plan3t/breeze6-5.22'
