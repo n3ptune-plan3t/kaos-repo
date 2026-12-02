@@ -1,0 +1,29 @@
+pkgname=plastikstyle
+_pkgname=PlastikStyle
+pkgver=1.0.4
+pkgrel=1
+pkgdesc="Qt6 QStyle providing the look of KDE3's Plastik, plus Plastik color scheme"
+arch=('x86_64')
+url="https://codeberg.org/Keit99/PlastikStyle"
+license=('LGPL-2.1-or-later')
+depends=('qt6-base')
+makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools')
+conflicts=('plastikstyle-qt6')
+provides=('plastikstyle-qt6')
+source=("${pkgname}-${pkgver}.tar.gz::https://codeberg.org/Keit99/${_pkgname}/archive/${pkgver}.tar.gz")
+sha256sums=('9fa7a5136a29f62722cd3bb80240540edb3b6c5bf1e62627f38d64c0a2c61b60')
+
+build() {
+    cmake -B build -S "${srcdir}/${pkgname}" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DENABLE_ALL=OFF \
+        -DENABLE_QT6=ON
+    cmake --build build
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+    install -Dm644 "${srcdir}/${pkgname}/LICENSE" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
