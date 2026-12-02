@@ -1,0 +1,51 @@
+pkgname=breeze6-5.22
+pkgver=5.22.5.r0
+pkgrel=1
+pkgdesc='Breeze 5.22 colors, Qt6 style, cursors, Plasma desktop themes and GTK 2/3/4 themes'
+arch=('x86_64')
+url='https://github.com/guiodic/breeze6-5.22'
+license=('GPL-2.0-or-later' 'LGPL-2.0-or-later' 'LGPL-2.1-only' 'LGPL-3.0-or-later')
+depends=('frameworkintegration6' 'kcmutils6' 'kcolorscheme' 'kconfig6'
+         'kconfigwidgets6' 'kcoreaddons6' 'kguiaddons6' 'ki18n6'
+         'kiconthemes6' 'kwindowsystem6' 'qqc2-desktop-style6'
+         'qt6-base' 'qt6-declarative' 'qt6-svg')
+makedepends=('cmake' 'extra-cmake-modules' 'gettext' 'git' 'ninja'
+             'python3-cairo' 'sassc')
+optdepends=('gtk3: use the bundled GTK 3 theme'
+            'gtk4: use the bundled GTK 4 theme')
+provides=("breeze-5.22-git=$pkgver")
+conflicts=('breeze-5.22-git')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    git -C "$srcdir/$pkgname" log -1 --format='5.22.5.r%ct.g%h' --abbrev=9
+}
+
+build() {
+    # KaOS has no Qt5 and no kdecoration/kwin, so build only the Qt6 style,
+    # Plasma themes, GTK themes, colors and cursors.
+    cmake -S "$srcdir/$pkgname" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+        -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON \
+        -DBUILD_QT5=OFF \
+        -DBUILD_QT6=ON \
+        -DWITH_DECORATIONS=OFF \
+        -DBUILD_TESTING=OFF
+    cmake --build "$srcdir/build"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+
+    for cursor in Breeze Breeze_Snow; do
+        install -Dm644 "$srcdir/$pkgname/cursors/$cursor/COPYING-ICONS" \
+            "$pkgdir/usr/share/licenses/$pkgname-git/$cursor/COPYING-ICONS"
+    done
+
+    # The helper needs plasma-apply-lookandfeel and kde-gtk-config's
+    # D-Bus service, neither of which exists on KaOS.
+    rm -f "$pkgdir/usr/bin/breeze522-apply-theme"
+}
