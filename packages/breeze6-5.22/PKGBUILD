@@ -1,9 +1,9 @@
 pkgname=breeze6-5.22
 pkgver=5.22.5.r0
-pkgrel=3
+pkgrel=1
 pkgdesc='Breeze 5.22 colors, Qt6 style, cursors, Plasma desktop themes and GTK 2/3/4 themes'
 arch=('x86_64')
-url='https://github.com/n3ptune-plan3t/breeze6-5.22'
+url='https://github.com/guiodic/breeze6-5.22'
 license=('GPL-2.0-or-later' 'LGPL-2.0-or-later' 'LGPL-2.1-only' 'LGPL-3.0-or-later')
 depends=('frameworkintegration6' 'kcmutils6' 'kcolorscheme' 'kconfig6'
          'kconfigwidgets6' 'kcoreaddons6' 'kguiaddons6' 'ki18n6'
@@ -15,7 +15,7 @@ optdepends=('gtk3: use the bundled GTK 3 theme'
             'gtk4: use the bundled GTK 4 theme')
 provides=("breeze-5.22-git=$pkgver")
 conflicts=('breeze-5.22-git')
-source=("$pkgname::git+$url.git#branch=fix/hover-follows-accent")
+source=("$pkgname::git+$url.git")
 sha256sums=('SKIP')
 
 pkgver() {
