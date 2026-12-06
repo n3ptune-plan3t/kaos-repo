@@ -1,7 +1,7 @@
 pkgname=adw-gtk-theme
-_pkgname=adw-gtk3
+#_pkgname=adw-gtk3
 pkgver=6.5
-pkgrel=2
+pkgrel=3
 _sassver=1.108.2
 pkgdesc="Theme from libadwaita ported to GTK3"
 arch=('any')
@@ -19,11 +19,11 @@ build() {
   # KaOS has no dart-sass package (sassc/libsass can't do @use), so use the
   # upstream dart-sass binary as a build-only tool
   export PATH="$srcdir/dart-sass:$PATH"
-  meson setup build "$_pkgname-$pkgver" --prefix=/usr --buildtype=plain
+  meson setup build "$pkgname-$pkgver" --prefix=/usr --buildtype=plain
   meson compile -C build
 }
 
 package() {
   meson install -C build --destdir "$pkgdir"
-  install -Dm644 "$_pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$_pkgname/LICENSE"
+  install -Dm644 "$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
