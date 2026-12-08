@@ -8,7 +8,7 @@ arch=('x86_64')
 url="https://github.com/n3ptune-plan3t/noctalia"
 license=('MIT')
 depends=('cairo' 'curl' 'ddcutil' 'fontconfig' 'freetype2' 'gdk-pixbuf2' 'glib2' 'harfbuzz'
-         'jemalloc' 'jpeg-xl' 'libepoxy' 'libglvnd' 'libical' 'libqalculate' 'libsecret'
+         'jpeg-xl' 'libepoxy' 'libglvnd' 'libical' 'libqalculate' 'libsecret'
          'libsndfile' 'libsodium' 'libwebp' 'libxkbcommon' 'libxml2' 'md4c' 'niri' 'noto-fonts'
          'ocean-sound-theme' 'pam' 'pango' 'pipewire' 'polkit' 'librsvg' 'sdbus-cpp'
          'tomlplusplus' 'wayland' 'wireplumber' 'git')
@@ -33,7 +33,8 @@ build() {
     --libexecdir=lib \
     --buildtype=release \
     -Db_ndebug=true \
-    -Dtests=disabled
+    -Dtests=disabled \
+         -Djemalloc=disabled
   ninja
 }
 
