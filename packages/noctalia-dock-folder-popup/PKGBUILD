@@ -1,0 +1,48 @@
+pkgname=noctalia-dock-folder-popup
+_pkgname=noctalia
+pkgver=5.7.0
+_commit=3beaea49b110d00cc87f1b9fbd777509a00095ee
+pkgrel=1
+pkgdesc="Noctalia desktop shell (n3ptune-plan3t fork, feat/dock-folder-popup), installed alongside noctalia as noctalia-dock"
+arch=('x86_64')
+url="https://github.com/n3ptune-plan3t/noctalia"
+license=('MIT')
+depends=('cairo' 'curl' 'ddcutil' 'fontconfig' 'freetype2' 'libglvnd' 'niri' 'pipewire' 'libqalculate'
+         'libwebp' 'librsvg' 'libxkbcommon' 'md4c' 'noto-fonts' 'pam' 'pango' 'polkit' 'sdbus-cpp'
+         'tomlplusplus' 'wayland' 'libsodium' 'libsecret' 'jpeg-xl' 'libsndfile' 'libical'
+         'ocean-sound-theme' 'git')
+makedepends=('meson' 'ninja' 'wayland-protocols' 'nlohmann-json' 'stb')
+source=("${pkgname}-${_commit}.tar.gz::https://github.com/n3ptune-plan3t/noctalia/archive/${_commit}.tar.gz")
+sha256sums=('7d083aa9d6e3d198dad86c79d45cde2c38198808af1e2343b43a77acca7d3c83')
+
+_prefix=/opt/noctalia-dock
+
+prepare() {
+  cd ${_pkgname}-${_commit}
+  # rename the shell binary (and the path in the generated service file)
+  sed -i "s|executable('noctalia',|executable('noctalia-dock',|; s|get_option('bindir') / 'noctalia',|get_option('bindir') / 'noctalia-dock',|" meson.build
+}
+
+build() {
+  mkdir -p build
+  cd build
+
+  meson setup ../${_pkgname}-${_commit} \
+    --prefix=${_prefix} \
+    --libexecdir=lib \
+    --buildtype=release \
+    -Db_ndebug=true \
+    -Dtests=disabled
+  ninja
+}
+
+package() {
+  cd build
+
+  DESTDIR=${pkgdir} ninja install
+
+  install -dm755 ${pkgdir}/usr/bin
+  ln -s ${_prefix}/bin/noctalia-dock ${pkgdir}/usr/bin/noctalia-dock
+
+  install -Dm644 ../${_pkgname}-${_commit}/LICENSE ${pkgdir}/usr/share/licenses/${pkgname}/LICENSE
+}
