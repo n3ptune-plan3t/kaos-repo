@@ -7,10 +7,11 @@ pkgdesc="Noctalia desktop shell (n3ptune-plan3t fork, feat/dock-folder-popup), i
 arch=('x86_64')
 url="https://github.com/n3ptune-plan3t/noctalia"
 license=('MIT')
-depends=('cairo' 'curl' 'ddcutil' 'fontconfig' 'freetype2' 'libglvnd' 'niri' 'pipewire' 'libqalculate'
-         'libwebp' 'librsvg' 'libxkbcommon' 'md4c' 'noto-fonts' 'pam' 'pango' 'polkit' 'sdbus-cpp'
-         'tomlplusplus' 'wayland' 'libsodium' 'libsecret' 'jpeg-xl' 'libsndfile' 'libical'
-         'ocean-sound-theme' 'git')
+depends=('cairo' 'curl' 'ddcutil' 'fontconfig' 'freetype2' 'gdk-pixbuf2' 'glib2' 'harfbuzz'
+         'jemalloc' 'jpeg-xl' 'libepoxy' 'libglvnd' 'libical' 'libqalculate' 'libsecret'
+         'libsndfile' 'libsodium' 'libwebp' 'libxkbcommon' 'libxml2' 'md4c' 'niri' 'noto-fonts'
+         'ocean-sound-theme' 'pam' 'pango' 'pipewire' 'polkit' 'librsvg' 'sdbus-cpp'
+         'tomlplusplus' 'wayland' 'wireplumber' 'git')
 makedepends=('meson' 'ninja' 'wayland-protocols' 'nlohmann-json' 'stb')
 source=("${pkgname}-${_commit}.tar.gz::https://github.com/n3ptune-plan3t/noctalia/archive/${_commit}.tar.gz")
 sha256sums=('7d083aa9d6e3d198dad86c79d45cde2c38198808af1e2343b43a77acca7d3c83')
