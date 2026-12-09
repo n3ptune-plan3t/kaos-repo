@@ -1,0 +1,87 @@
+#!/bin/sh
+
+# Session environment: system defaults, then per-user overrides.
+[ -r /etc/mango/environment ] && . /etc/mango/environment
+[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/mango/environment" ] && \
+  . "${XDG_CONFIG_HOME:-$HOME/.config}/mango/environment"
+
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-mango}"
+export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-mango}"
+
+cleanup() {
+  dinitctl --user --quiet stop mango.target 2>/dev/null
+  dinitctl --user --quiet unsetenv \
+    WAYLAND_DISPLAY \
+    DISPLAY \
+    XDG_CURRENT_DESKTOP \
+    XDG_SESSION_DESKTOP \
+    XDG_SESSION_TYPE \
+    XCURSOR_THEME \
+    XCURSOR_SIZE \
+    MANGO_INSTANCE_SIGNATURE \
+    MANGO_DINIT_SESSION \
+    QT_QPA_PLATFORM \
+    QT_QPA_PLATFORMTHEME 2>/dev/null
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment \
+      WAYLAND_DISPLAY= \
+      DISPLAY= \
+      XDG_CURRENT_DESKTOP= \
+      XDG_SESSION_DESKTOP= \
+      XDG_SESSION_TYPE= \
+      XCURSOR_THEME= \
+      XCURSOR_SIZE= \
+      MANGO_INSTANCE_SIGNATURE= \
+      QT_QPA_PLATFORM= \
+      QT_QPA_PLATFORMTHEME=
+  fi
+}
+
+# Use dinit supervision when user dinit is active and no custom CLI flags are passed
+if [ $# -eq 0 ] && command -v dinitctl >/dev/null 2>&1 && dinitctl --user list >/dev/null 2>&1; then
+  # Tells mango (patched) to import its environment into dinit instead of
+  # systemd; it travels to the service with the login environment below.
+  export MANGO_DINIT_SESSION=1
+
+  # Import the whole login environment into user dinit (same approach as
+  # niri-session): XDG_SESSION_ID, XDG_VTNR, XDG_SEAT, LANG, PATH, ...
+  awk 'BEGIN{for(v in ENVIRON) if (v != "AWKPATH" && v != "AWKLIBPATH") print v}' 2>/dev/null | \
+    xargs dinitctl --quiet --user setenv 2>/dev/null
+
+  # dbus may already be running, so update its activation environment too
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --all >/dev/null 2>&1
+  fi
+
+  # Directory for the logfile declared in the mango service
+  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/mango"
+
+  trap 'cleanup; exit 0' TERM HUP INT
+
+  if dinitctl --user start mango.target; then
+    while dinitctl --user is-started mango >/dev/null 2>&1; do
+      sleep 1
+    done
+    status=0
+  else
+    status=$?
+  fi
+
+  cleanup
+  exit "$status"
+fi
+
+# Fallback: direct unsupervised launch (when custom args are passed or dinit --user is absent)
+mango "$@" &
+pid=$!
+trap 'kill -TERM "$pid" 2>/dev/null' TERM HUP INT
+wait "$pid"
+status=$?
+if kill -0 "$pid" 2>/dev/null; then
+  wait "$pid"
+  status=$?
+fi
+
+cleanup
+exit "$status"

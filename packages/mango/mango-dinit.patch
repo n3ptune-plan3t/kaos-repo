@@ -1,0 +1,107 @@
+diff --git a/src/main.c b/src/main.c
+index 5f08dc7..a376f8d 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -292,7 +292,40 @@ static char *env_vars[] = {
+ 	NULL,
+ };
+ 
++/* Set by mango-session when mango runs under a dinit user instance. */
++static bool in_dinit_session(void) {
++	const char *v = getenv("MANGO_DINIT_SESSION");
++	return v && *v && strcmp(v, "0") != 0;
++}
++
++/* Import the variables of env_vars that are set into the user dinit instance.
++ * Synchronous on purpose: services depending on mango start as soon as
++ * readiness is signalled and must already see these variables. */
++static void dinit_import_environment(void) {
++	char *set_vars[LENGTH(env_vars)];
++	size_t n = 0;
++
++	for (size_t i = 0; env_vars[i] != NULL; i++) {
++		if (getenv(env_vars[i]))
++			set_vars[n++] = env_vars[i];
++	}
++	set_vars[n] = NULL;
++	if (n == 0)
++		return;
++
++	char *keys = join_strings(set_vars, " ");
++	char *cmd = keys ? string_printf("dinitctl --user --quiet setenv %s", keys)
++					 : NULL;
++	if (cmd && system(cmd) != 0)
++		mango_error(true, WLR_DEBUG, "dinitctl setenv did not report success");
++	free(cmd);
++	free(keys);
++}
++
+ void set_activation_env() {
++	if (in_dinit_session())
++		dinit_import_environment();
++
+ 	if (!getenv("DBUS_SESSION_BUS_ADDRESS")) {
+ 		mango_error(true, WLR_INFO,
+ 					"Not updating dbus execution environment: "
+@@ -314,6 +347,11 @@ void set_activation_env() {
+ 	spawn(&(Arg){.v = cmd1});
+ 	free(cmd1);
+ 
++	/* dinit: the environment was imported above and mango-session owns the
++	 * service lifecycle, so there is no systemd target to start. */
++	if (in_dinit_session())
++		goto cleanup;
++
+ 	/* Second command: import the environment into systemd and bring up the
+ 	 * session target from the same shell, so that user services with
+ 	 * WantedBy=graphical-session.target (portals, panels, ...) do not start
+@@ -353,27 +391,33 @@ void unset_activation_env(void) {
+ 		goto cleanup;
+ 	}
+ 
++	/* dinit: mango-session stops mango.target and unsets the dinit
++	 * environment itself once mango exits, only clear the D-Bus one here. */
++	bool dinit = in_dinit_session();
++
+ 	/* These are fired off asynchronously: doing them synchronously (blocking
+ 	 * on the child) deadlocks when mango itself belongs to the systemd user
+ 	 * session, because stopping graphical-session.target then waits for mango
+ 	 * to exit while mango waits for the command to finish. */
+-	char *cmd0 = string_printf(
+-		"systemctl --user --no-block stop graphical-session.target");
+-	if (!cmd0) {
+-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+-		goto cleanup;
+-	}
+-	spawn_shell(&(Arg){.v = cmd0});
+-	free(cmd0);
+-
+-	char *cmd1 =
+-		string_printf("systemctl --user unset-environment %s", env_keys);
+-	if (!cmd1) {
+-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+-		goto cleanup;
++	if (!dinit) {
++		char *cmd0 = string_printf(
++			"systemctl --user --no-block stop graphical-session.target");
++		if (!cmd0) {
++			mango_error(true, WLR_ERROR, "Failed to allocate command string");
++			goto cleanup;
++		}
++		spawn_shell(&(Arg){.v = cmd0});
++		free(cmd0);
++
++		char *cmd1 =
++			string_printf("systemctl --user unset-environment %s", env_keys);
++		if (!cmd1) {
++			mango_error(true, WLR_ERROR, "Failed to allocate command string");
++			goto cleanup;
++		}
++		spawn_shell(&(Arg){.v = cmd1});
++		free(cmd1);
+ 	}
+-	spawn_shell(&(Arg){.v = cmd1});
+-	free(cmd1);
+ 
+ 	char *cmd2 =
+ 		string_printf("dbus-update-activation-environment %s", env_unset_keys);

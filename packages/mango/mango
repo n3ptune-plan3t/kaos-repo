@@ -1,0 +1,7 @@
+type               = process
+command            = /usr/bin/mango -r 3
+restart            = false
+working-dir        = $HOME
+ready-notification = pipefd:3
+logfile            = $HOME/.local/share/mango/mango.log
+depends-on:         dbus

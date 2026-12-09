@@ -1,5 +1,5 @@
 pkgname=mango
-pkgver=0.19.6
+pkgver=0.19.13
 pkgrel=1
 pkgdesc='Practical, lightweight dwl-based Wayland compositor'
 arch=('x86_64')
@@ -9,8 +9,42 @@ depends=('wlroots' 'scenefx' 'cjson' 'wayland' 'libdrm' 'libinput' 'libxkbcommon
          'pcre2' 'pixman' 'pango' 'cairo' 'libglvnd' 'libxcb' 'xcb-util-wm'
          'xwayland' 'xdg-desktop-portal-wlr')
 makedepends=('meson' 'ninja' 'wayland-protocols' 'pkg-config')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/mangowm/mango/archive/refs/tags/$pkgver.tar.gz")
-sha256sums=('76e0341b370654c2cbd35333d306b4e2b8422ec19f5acd3eb1372d7a175dc79a')
+optdepends=('dbus: D-Bus activation environment'
+            'dinit: user service manager'
+            'xdg-desktop-portal-kde: default portal backend'
+            'xdg-desktop-portal-gtk: portal fallback')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/mangowm/mango/archive/refs/tags/$pkgver.tar.gz"
+        'mango-dinit.patch'
+        'environment'
+        'mango-portals.conf'
+        'mango-session'
+        'mango'
+        'mango.target')
+sha256sums=('b6c9fc5a187a7cf25a849c8e8bf18f67546045eab7714ed63ab597bbc8daf29c'
+            'e6c373e2e8cc835fe445273a9805f22641890f154a977eb3ad158675bf7de1d3'
+            '9f57dac01ce4c301b1b18bef1ea520d7edf998cbfa4e709421a53181bafde05c'
+            '3747b185d7ad31c3a22f614c9c2721f9326bdc1f12a199fca857c190afd0e73d'
+            '6a64185ae34fc5268bee286293d35ceaf664602ac01a8e28a9cdb21791f77c7e'
+            'dc0f9517bc589f8d0575ba4ce0a0ea9dd2a39a0cf56048b2d1a619841367c3fa'
+            '343b704b47fea09ee132cc382e56299a7ee1ca8df06a67664da15502f90660ee')
+
+prepare() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # Import the activation environment into the user dinit instance instead of
+  # systemd when started by mango-session (MANGO_DINIT_SESSION=1)
+  patch -Np1 -i "$srcdir/mango-dinit.patch"
+
+  # KaOS defaults (cursor and autostart), only used when the user has no
+  # ~/.config/mango/config.conf of their own
+  sed -i 's/^cursor_size=24$/cursor_theme=breeze_cursors\ncursor_size=24/' assets/config.conf
+  cat >> assets/config.conf <<'EOF'
+
+## KaOS defaults
+exec_once=dex --autostart --environment mango
+exec_once=noctalia
+EOF
+}
 
 build() {
   meson setup build "$pkgname-$pkgver" \
@@ -27,4 +61,14 @@ package() {
   install -Dm644 "$pkgname-$pkgver/LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
   install -Dm644 "$pkgname-$pkgver/assets/mango.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/mango.svg"
+
+  # dinit session integration
+  install -Dm644 environment "$pkgdir/etc/mango/environment"
+  install -Dm644 mango-portals.conf -t "$pkgdir/usr/share/xdg-desktop-portal/"
+  install -Dm755 mango-session -t "$pkgdir/usr/bin/"
+  sed -i 's|^Exec=mango$|Exec=mango-session|' \
+    "$pkgdir/usr/share/wayland-sessions/mango.desktop"
+
+  install -Dm644 "${srcdir}/mango" "${pkgdir}/etc/dinit.d/user/mango"
+  install -Dm644 "${srcdir}/mango.target" "${pkgdir}/etc/dinit.d/user/mango.target"
 }
