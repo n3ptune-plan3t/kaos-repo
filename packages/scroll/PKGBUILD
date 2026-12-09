@@ -1,6 +1,6 @@
 pkgname=scroll
 pkgver=1.12.22
-pkgrel=2
+pkgrel=3
 pkgdesc='Fork of the sway Wayland compositor with a scrolling layout like PaperWM or niri'
 arch=('x86_64')
 url='https://github.com/dawsers/scroll'
@@ -21,6 +21,7 @@ provides=('scroll' 'wayland-compositor')
 
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz"
         '50-dinit-user.conf'
+        'scroll-client-width.patch'
         'environment'
         'scroll-portals.conf'
         'scroll-session'
@@ -28,6 +29,7 @@ source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz"
         'scroll.target')
 sha256sums=('0143a3db874d0b99bc94fa284b0ea9ea5005027e8286e8dab140c459b9c17642'
             '36922eafce5a24efebb960cc4ce04d33ab6d3a0f9ee00d077dff9c273a0bb65d'
+            'SKIP'
             '703e2a17b65a30c1db432014b77710e2dfc0b55f075928617e00cd1ddd3ed456'
             '78aa9717b362028de392593ca8fb5664c53f531417505bac6431e9ca3bf1fb20'
             '3c0e62e13c110d61eb6ef2491a30274658945fb54e0b90a0443d5fdc6d97b809'
@@ -36,6 +38,10 @@ sha256sums=('0143a3db874d0b99bc94fa284b0ea9ea5005027e8286e8dab140c459b9c17642'
 
 prepare() {
   cd "$srcdir/$pkgname-$pkgver"
+
+
+  # Let layout_default_width 0 mean "use the client's preferred width"
+  patch -Np1 -i "$srcdir/scroll-client-width.patch"
 
   # Comment out the default swaybar/scrollbar block (since noctalia is used)
   sed -i '/^bar {/,/^}/s/^/# /' config.in
