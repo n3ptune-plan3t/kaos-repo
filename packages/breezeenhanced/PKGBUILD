@@ -1,0 +1,27 @@
+pkgname=breezeenhanced
+pkgver=6.8
+pkgrel=1
+_commit=0a5a7897a2606b669b7193e10e28e126458d8965
+pkgdesc='Enhanced Breeze window decoration for KWin (KDecoration3) that pairs well with Kvantum themes'
+arch=('x86_64')
+url='https://github.com/tsujan/BreezeEnhanced'
+license=('GPL2')   # check upstream LICENSE before publishing
+depends=('qt6-base' 'kdecoration' 'kcmutils6' 'kconfig6' 'kcoreaddons6'
+         'kguiaddons6' 'ki18n6' 'kiconthemes6' 'kwindowsystem6')
+makedepends=('extra-cmake-modules' 'cmake' 'ninja' 'git')
+source=("${pkgname}::git+https://github.com/tsujan/BreezeEnhanced.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+build() {
+  cmake -B build -S "${pkgname}" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+    -DBUILD_TESTING=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install build
+}
