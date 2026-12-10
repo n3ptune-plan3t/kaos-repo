@@ -1,5 +1,5 @@
 pkgname=mango
-pkgver=0.19.13
+pkgver=0.19.14
 pkgrel=1
 pkgdesc='Practical, lightweight dwl-based Wayland compositor'
 arch=('x86_64')
@@ -20,7 +20,7 @@ source=("$pkgname-$pkgver.tar.gz::https://github.com/mangowm/mango/archive/refs/
         'mango-session'
         'mango'
         'mango.target')
-sha256sums=('b6c9fc5a187a7cf25a849c8e8bf18f67546045eab7714ed63ab597bbc8daf29c'
+sha256sums=('8d6a2ee81c98c7a1db01d9ab13dd972970274d1e4c6f4435377efd60169bc764'
             'e6c373e2e8cc835fe445273a9805f22641890f154a977eb3ad158675bf7de1d3'
             '9f57dac01ce4c301b1b18bef1ea520d7edf998cbfa4e709421a53181bafde05c'
             '3747b185d7ad31c3a22f614c9c2721f9326bdc1f12a199fca857c190afd0e73d'
