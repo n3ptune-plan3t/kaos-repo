@@ -1,0 +1,25 @@
+pkgname=kdecoration
+pkgver=6.8.4
+pkgrel=1
+pkgdesc='Plugin based library to create window decorations (KDecoration3)'
+arch=('x86_64')
+url='https://invent.kde.org/plasma/kdecoration'
+license=('LGPL')
+depends=('qt6-base' 'ki18n6' 'kcoreaddons6')
+makedepends=('extra-cmake-modules' 'cmake' 'ninja')
+source=("https://download.kde.org/stable/plasma/${pkgver}/${pkgname}-${pkgver}.tar.xz")
+sha256sums=('1130a11becef73675e45e63896519e09c55519db724dc38134398ce0f149927a')
+
+build() {
+  cmake -B build -S "${pkgname}-${pkgver}" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+    -DBUILD_TESTING=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install build
+}
