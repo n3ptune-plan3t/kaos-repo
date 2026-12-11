@@ -35,7 +35,7 @@ sha256sums=('SKIP'
             '476b8ca5ef07ff13905b5ad0e5821aafb9df5052755135f418ac4cc483c63fea')
 
 pkgver() {
-  cd "$srcdir/$pkgname"
+  cd "$srcdir/$pkgname-$pkgver"
   git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
 }
 
