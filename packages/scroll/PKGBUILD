@@ -19,7 +19,7 @@ optdepends=('dbus: D-Bus activation environment'
             'xwayland: X11 application support')
 provides=('scroll' 'wayland-compositor')
 
-source=($pkgname-$pkgver::"git+${url}.git"
+source=($pkgname::"git+${url}.git"
         '50-dinit-user.conf'
         'environment'
         'scroll-portals.conf'
@@ -35,18 +35,12 @@ sha256sums=('SKIP'
             '476b8ca5ef07ff13905b5ad0e5821aafb9df5052755135f418ac4cc483c63fea')
 
 pkgver() {
-  cd "$srcdir/$pkgname-$pkgver"
+  cd "$srcdir/$pkgname"
   git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
 }
 
 prepare() {
-  cd "$srcdir/$pkgname-$pkgver"
-
-  # Remove .git directory from the extracted source copy
-  rm -rf .git
-
-  # Let layout_default_width 0 mean "use the client's preferred width"
-  # patch -Np1 -i "$srcdir/scroll-client-width.patch"
+  cd "$srcdir/$pkgname"
 
   # Comment out the default swaybar/scrollbar block (since noctalia is used)
   sed -i '/^bar {/,/^}/s/^/# /' config.in
@@ -56,7 +50,7 @@ prepare() {
 }
 
 build() {
-  meson setup build "$pkgname-$pkgver" \
+  meson setup build "$pkgname" \
     --prefix=/usr --libexecdir=lib --sbindir=bin --buildtype=plain \
     --wrap-mode=nodownload -Db_lto=true -Db_pie=true \
     -Dwerror=false -Db_ndebug=true \
@@ -67,8 +61,8 @@ build() {
 package() {
   meson install -C build --destdir "$pkgdir"
 
-  install -Dm644 "$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 "$pkgname-$pkgver/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$pkgname/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
 
   # dinit session integration
   install -Dm644 50-dinit-user.conf -t "$pkgdir/etc/scroll/config.d/"
