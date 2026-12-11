@@ -12,7 +12,7 @@
 
 pkgname=brave-origin
 pkgver=1.101.63
-pkgrel=1
+pkgrel=2
 pkgdesc='The minimalist browser from the makers of Brave (binary release)'
 arch=('x86_64')
 url='https://brave.com/origin/download'

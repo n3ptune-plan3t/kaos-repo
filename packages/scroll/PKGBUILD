@@ -19,7 +19,7 @@ optdepends=('dbus: D-Bus activation environment'
             'xwayland: X11 application support')
 provides=('scroll' 'wayland-compositor')
 
-source=("git+${url}.git"
+source=($pkgname-$pkgver::"git+${url}.git"
         '50-dinit-user.conf'
         'environment'
         'scroll-portals.conf'
