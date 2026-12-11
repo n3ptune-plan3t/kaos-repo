@@ -46,7 +46,7 @@ prepare() {
   rm -rf .git
 
   # Let layout_default_width 0 mean "use the client's preferred width"
-  patch -Np1 -i "$srcdir/scroll-client-width.patch"
+  # patch -Np1 -i "$srcdir/scroll-client-width.patch"
 
   # Comment out the default swaybar/scrollbar block (since noctalia is used)
   sed -i '/^bar {/,/^}/s/^/# /' config.in
