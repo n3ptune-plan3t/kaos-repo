@@ -1,0 +1,84 @@
+diff --git a/src/qt6ct/main.cpp b/src/qt6ct/main.cpp
+--- a/src/qt6ct/main.cpp
++++ b/src/qt6ct/main.cpp
+@@ -36,20 +36,22 @@
+ #include "mainwindow.h"
+ #if defined KF_CONFIGCORE_LIB && defined KF_COLORSCHEME_LIB
+ #include <QCoreApplication>
++#include <QFileInfo>
++#include <QFileSystemWatcher>
+ #include <QSettings>
++#include <QTimer>
+ #include <KSharedConfig>
+ #include "kcolorschemeload.h"
+ 
+-//qt6ct --sync-kdeglobals [--force]
++//qt6ct --sync-kdeglobals [--force] [--watch]
+ //Headless: copies the color scheme selected in qt6ct.conf into kdeglobals (see Qt6CTColors::mirrorSchemeToKdeglobals).
+-//Meant for hooks that rewrite the .colors file behind qt6ct's back (e.g. Noctalia's KColorScheme template).
+-static int syncKdeglobals(int &argc, char **argv)
++//Meant for tools that rewrite the .colors file behind qt6ct's back (e.g. Noctalia's KColorScheme template).
++//With --watch it stays running and syncs whenever the selected .colors file or qt6ct.conf changes. That is
++//inotify through QFileSystemWatcher: nothing is polled, and the process sleeps in the event loop in between.
++static void syncOnce(bool force, QString *schemePathOut = nullptr)
+ {
+-    QCoreApplication app(argc, argv);
+-    const bool force = app.arguments().contains(QStringLiteral("--force"));
+-
+-    Qt6CT::initConfig();
+     QSettings settings(Qt6CT::configFile(), QSettings::IniFormat);
++    settings.sync(); //pick up what qt6ct.conf holds now, not what an earlier read cached
+     settings.beginGroup(QStringLiteral("Appearance"));
+     QString schemePath;
+     if(settings.value(QStringLiteral("custom_palette"), false).toBool())
+@@ -57,8 +59,50 @@ static int syncKdeglobals(int &argc, char **argv)
+     if(!Qt6CT::isKColorScheme(schemePath))
+         schemePath.clear();
+ 
++    if(schemePathOut)
++        *schemePathOut = schemePath;
+     Qt6CTColors::mirrorSchemeToKdeglobals(KSharedConfig::openConfig(QStringLiteral("kdeglobals")), schemePath, force);
+-    return 0;
++}
++
++static int syncKdeglobals(int &argc, char **argv)
++{
++    QCoreApplication app(argc, argv);
++    const QStringList args = app.arguments();
++    Qt6CT::initConfig();
++
++    QString schemePath;
++    syncOnce(args.contains(QStringLiteral("--force")), &schemePath);
++    if(!args.contains(QStringLiteral("--watch")))
++        return 0;
++
++    QFileSystemWatcher watcher;
++    QTimer debounce; //single shot, only started by a file event: collapses the burst of writes into one sync
++    debounce.setSingleShot(true);
++    debounce.setInterval(200);
++
++    //writers that save atomically replace the inode, which makes QFileSystemWatcher forget the path,
++    //so the paths are added again after every event
++    const auto rewatch = [&watcher, &schemePath]() {
++        const QStringList watched = watcher.files();
++        if(!watched.isEmpty())
++            watcher.removePaths(watched);
++        QStringList wanted;
++        for(const QString &path : { Qt6CT::configFile(), schemePath })
++        {
++            if(!path.isEmpty() && QFileInfo::exists(path))
++                wanted << path;
++        }
++        if(!wanted.isEmpty())
++            watcher.addPaths(wanted);
++    };
++
++    QObject::connect(&watcher, &QFileSystemWatcher::fileChanged, &debounce, qOverload<>(&QTimer::start));
++    QObject::connect(&debounce, &QTimer::timeout, [&]() {
++        syncOnce(false, &schemePath); //re-reads qt6ct.conf, so a scheme picked in the GUI is followed too
++        rewatch();
++    });
++    rewatch();
++    return app.exec();
+ }
+ #endif

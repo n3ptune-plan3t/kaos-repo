@@ -1,0 +1,85 @@
+diff --git a/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp b/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp
+--- a/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp
++++ b/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp
+@@ -48,6 +48,7 @@
+ #endif
+ #include <QFile>
+ #include <QFileSystemWatcher>
++#include <QStandardPaths>
+ #ifdef QT_QUICKCONTROLS2_LIB
+ #include <QQuickStyle>
+ #endif
+@@ -298,6 +299,38 @@ void Qt6CTPlatformTheme::createFSWatcher()
+     timer->setInterval(3000);
+     connect(watcher, &QFileSystemWatcher::directoryChanged, timer, qOverload<>(&QTimer::start));
+     connect(timer, &QTimer::timeout, this, &Qt6CTPlatformTheme::updateSettings);
++
++    //The selected KColorScheme file is rewritten by external tools (e.g. Noctalia's KColorScheme template on every
++    //wallpaper or theme change) and kdeglobals by `qt6ct --sync-kdeglobals`; neither touches qt6ct.conf, so
++    //reload the colors when either file changes. The timer collapses the two writes into one reload.
++    m_colorWatcher = new QFileSystemWatcher(this);
++    QTimer *colorTimer = new QTimer(this);
++    colorTimer->setSingleShot(true);
++    colorTimer->setInterval(500);
++    connect(m_colorWatcher, &QFileSystemWatcher::fileChanged, colorTimer, qOverload<>(&QTimer::start));
++    connect(colorTimer, &QTimer::timeout, this, &Qt6CTPlatformTheme::updateSettings);
++    watchColorFiles();
++}
++
++void Qt6CTPlatformTheme::watchColorFiles()
++{
++    if(!m_colorWatcher || m_isIgnored)
++        return;
++
++    QStringList wanted;
++    if(Qt6CT::isKColorScheme(m_schemePath) && QFileInfo::exists(m_schemePath))
++        wanted << m_schemePath;
++    const QString kdeglobals = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/kdeglobals"_L1;
++    if(QFileInfo::exists(kdeglobals))
++        wanted << kdeglobals;
++
++    //writers that save atomically (QSaveFile, KConfig, rename-over) replace the inode, which makes
++    //QFileSystemWatcher forget the path, so the paths are added again after every reload
++    const QStringList watched = m_colorWatcher->files();
++    if(!watched.isEmpty())
++        m_colorWatcher->removePaths(watched);
++    if(!wanted.isEmpty())
++        m_colorWatcher->addPaths(wanted);
+ }
+ 
+ void Qt6CTPlatformTheme::updateSettings()
+@@ -305,6 +338,7 @@ void Qt6CTPlatformTheme::updateSettings()
+     qCDebug(lqt6ct) << "updating settings..";
+     readSettings();
+     applySettings();
++    watchColorFiles();
+ }
+ 
+ void Qt6CTPlatformTheme::readSettings()
+diff --git a/src/qt6ct-qtplugin/qt6ctplatformtheme.h b/src/qt6ct-qtplugin/qt6ctplatformtheme.h
+--- a/src/qt6ct-qtplugin/qt6ctplatformtheme.h
++++ b/src/qt6ct-qtplugin/qt6ctplatformtheme.h
+@@ -44,6 +44,7 @@
+ #include <memory>
+ 
+ class QStyle;
++class QFileSystemWatcher;
+ 
+ Q_DECLARE_LOGGING_CATEGORY(lqt6ct)
+ 
+@@ -84,6 +85,7 @@ private slots:
+     void applySettings();
+     void createFSWatcher();
+     void updateSettings();
++    void watchColorFiles();
+ 
+ private:
+     void readSettings();
+@@ -104,6 +106,7 @@ private:
+     int m_wheelScrollLines = 3;
+     bool m_showShortcutsInContextMenus = false;
+     bool m_isIgnored = false;
++    QFileSystemWatcher *m_colorWatcher = nullptr;
+     mutable bool m_inColorScheme = false;
+     std::unique_ptr<QPlatformTheme> m_theme;
+ #ifdef QT_WIDGETS_LIB

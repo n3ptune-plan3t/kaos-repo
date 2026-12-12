@@ -1,7 +1,7 @@
 _pkgname=qt6ct
 pkgname=qt6ct-kde
 pkgver=0.11
-pkgrel=14
+pkgrel=15
 pkgdesc='Program that allows users to configure Qt6 settings (theme, font, icons, etc.) under a DE/WM without Qt integration.'
 arch=('x86_64')
 url='https://www.opencode.net/trialuser/qt6ct'
@@ -12,18 +12,27 @@ conflicts=($_pkgname)
 provides=($_pkgname)
 source=("https://www.opencode.net/trialuser/qt6ct/-/archive/${pkgver}/${_pkgname}-${pkgver}.tar.bz2"
         "${_pkgname}-shenanigans.patch"
-        "kdeglobal-shenanigans.patch")
-#        "union-shenanigans.patch")
+        "kdeglobal-shenanigans.patch"
+        "union-shenanigans.patch"
+        "kdeglobals-sync.patch"
+        "qt6ct-colorwatch.patch"
+        "qt6ct-sync-watch.patch")
 sha256sums=('c26bc87b8e1603e194f9793db58667722672a6c26dfc0e080a4b2afe35fe2583'
             'baab2b714ad490de3a12edd5d4ec0f6223eded034d66a694989e746b86d1f420'
-            '8f0cce111a1286c8e50ea858be65f5a5510bcce13360e1386565d0cfd910f52c')
-#            '175d8160336ac9ab48ca0da940fa384ead58192bdb86574aec05e56b0f7660cc')
+            '8f0cce111a1286c8e50ea858be65f5a5510bcce13360e1386565d0cfd910f52c'
+            '175d8160336ac9ab48ca0da940fa384ead58192bdb86574aec05e56b0f7660cc'
+            '99d8a54450c6a5c7fbe47aee5ab2df62cb6e4a42d7449d877b06dc5a1f59ecb8'
+            'bd7926f94c8dff7e8f2d87f712a626ee2882aa52f036c5c4a3f6619c78f19390'
+            '37b7602e80eb2d95a7892b6928af9a69bdd007c3a19a0bd1782f7943b291cffa')
 
 prepare() {
   cd "${srcdir}/${_pkgname}-${pkgver}"
   patch -Np1 -i "${srcdir}/${_pkgname}-shenanigans.patch"
   patch -Np1 -i "${srcdir}/kdeglobal-shenanigans.patch"
-#  patch -Np1 -i "${srcdir}/union-shenanigans.patch"
+  patch -Np1 -i "${srcdir}/union-shenanigans.patch"
+  patch -Np1 -i "${srcdir}/kdeglobals-sync.patch"
+  patch -Np1 -i "${srcdir}/qt6ct-colorwatch.patch"
+  patch -Np1 -i "${srcdir}/qt6ct-sync-watch.patch"
 }
 
 build() {

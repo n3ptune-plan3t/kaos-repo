@@ -1,0 +1,198 @@
+diff --git a/src/qt6ct-common/kcolorschemeload.h b/src/qt6ct-common/kcolorschemeload.h
+--- a/src/qt6ct-common/kcolorschemeload.h
++++ b/src/qt6ct-common/kcolorschemeload.h
+@@ -2,6 +2,9 @@
+ #define KCOLORSCHEMELOAD_H
+ 
+ #if defined KF_CONFIGCORE_LIB && defined KF_COLORSCHEME_LIB
++#include <QCryptographicHash>
++#include <QFile>
++#include <QFileInfo>
+ #include <QMap>
+ #include <QProcess>
+ #include <QString>
+@@ -45,6 +48,74 @@ inline void notifyColorSchemeChanged()
+           QStringLiteral("org.kde.KGlobalSettings.notifyChange"),
+           QStringLiteral("int32:0"), QStringLiteral("int32:0") });
+ }
++
++//Makes kdeglobals mirror exactly the given KColorScheme file, the way KDE's own scheme applier does, and
++//tells running apps. An empty schemePath ("Default", "Style's colors", qt6ct palettes) removes every scheme
++//from kdeglobals. Used by the qt6ct GUI (force = true) and by `qt6ct --sync-kdeglobals`. Without force nothing
++//is written, and nobody is notified, when kdeglobals already holds this exact file (same name and SHA1).
++inline void mirrorSchemeToKdeglobals(const KSharedConfigPtr &config, const QString &schemePath, bool force = true)
++{
++    const auto isSchemeGroup = [](const QString &name) {
++        return name.startsWith(QLatin1String("Colors:")) || name.startsWith(QLatin1String("ColorEffects:"))
++            || name == QLatin1String("WM");
++    };
++
++    const bool haveScheme = !schemePath.isEmpty() && QFileInfo::exists(schemePath);
++    QString hashHex;
++    if(haveScheme)
++    {
++        QFile schemeFile(schemePath);
++        if(schemeFile.open(QIODevice::ReadOnly))
++        {
++            QCryptographicHash hash(QCryptographicHash::Sha1);
++            hash.addData(&schemeFile);
++            hashHex = QString::fromLatin1(hash.result().toHex());
++        }
++    }
++
++    KConfigGroup general(config, QStringLiteral("General"));
++    if(!force && haveScheme && !hashHex.isEmpty()
++       && general.readEntry("ColorSchemeHash", QString()) == hashHex
++       && general.readEntry("ColorScheme", QString()) == QFileInfo(schemePath).baseName())
++        return;
++
++    for(const QString &name : config->groupList())
++    {
++        if(isSchemeGroup(name))
++            config->deleteGroup(name);
++    }
++    KConfigGroup kde(config, QStringLiteral("KDE"));
++    for(const char *key : { "contrast", "frameContrast" })
++        kde.deleteEntry(key);
++    for(const char *key : { "ColorScheme", "Name", "ColorSchemeHash" })
++        general.deleteEntry(key);
++
++    if(haveScheme)
++    {
++        const KSharedConfigPtr scheme = loadColorScheme(schemePath);
++        for(const QString &name : scheme->groupList())
++        {
++            if(isSchemeGroup(name))
++                copyGroupRecursive(KConfigGroup(scheme, name), KConfigGroup(config, name));
++        }
++
++        const KConfigGroup srcKde(scheme, QStringLiteral("KDE"));
++        for(const char *key : { "contrast", "frameContrast" })
++        {
++            if(srcKde.hasKey(key))
++                kde.writeEntry(key, srcKde.readEntry(key, QString()));
++        }
++
++        if(!hashHex.isEmpty())
++            general.writeEntry("ColorSchemeHash", hashHex);
++        general.writeEntry("ColorScheme", QFileInfo(schemePath).baseName());
++        general.writeEntry("Name", KConfigGroup(scheme, QStringLiteral("General")).readEntry("Name", QFileInfo(schemePath).baseName()));
++    }
++    config->sync();
++
++    //running Oxygen styles and KDE-aware apps only re-read the colors when told to
++    notifyColorSchemeChanged();
++}
+ }
+ #endif
+ #endif
+diff --git a/src/qt6ct/appearancepage.cpp b/src/qt6ct/appearancepage.cpp
+--- a/src/qt6ct/appearancepage.cpp
++++ b/src/qt6ct/appearancepage.cpp
+@@ -139,55 +139,12 @@ void AppearancePage::writeSettings(KSharedConfigPtr config)
+     group.writeEntry("widgetStyle", "qt6ct-style");
+     group.sync();
+ #ifdef KF_COLORSCHEME_LIB
+-    //Styles like Oxygen build hover/focus colors (DecorationHover/DecorationFocus) from KColorScheme
++    //Styles like Oxygen and Breeze build hover/focus colors (DecorationHover/DecorationFocus) from KColorScheme
+     //using their own KConfig, so they ignore both the qt6ct palette and KDE_COLOR_SCHEME_PATH and
+-    //fall back to the values in kdeglobals. Mirror the selected KColorScheme there.
+-    //The selected scheme replaces whatever an earlier scheme left in kdeglobals; "Default", "Style's colors"
+-    //and qt6ct palettes remove it, so that nothing of an earlier scheme is left behind.
+-    //Whatever the scheme leaves out is not filled in: KColorScheme then uses its own defaults.
+-    for(const QString &name : config->groupList())
+-    {
+-        if(name.startsWith("Colors:"_L1) || name.startsWith("ColorEffects:"_L1) || name == "WM"_L1)
+-            config->deleteGroup(name);
+-    }
+-    for(const char *key : { "contrast", "frameContrast" })
+-        group.deleteEntry(key);
+-    KConfigGroup general(config, "General");
+-    for(const char *key : { "ColorScheme", "Name", "ColorSchemeHash" })
+-        general.deleteEntry(key);
+-
++    //fall back to the values in kdeglobals. Mirror the selected KColorScheme there (the same code
++    //`qt6ct --sync-kdeglobals` runs). "Default", "Style's colors" and qt6ct palettes remove the scheme again.
+     const QString schemePath = Qt6CT::resolvePath(m_ui->colorSchemeComboBox->currentData().toString());
+-    if(Qt6CT::isKColorScheme(schemePath) && QFileInfo::exists(schemePath))
+-    {
+-        const KSharedConfigPtr scheme = Qt6CTColors::loadColorScheme(schemePath);
+-        for(const QString &name : scheme->groupList())
+-        {
+-            if(name.startsWith("Colors:"_L1) || name.startsWith("ColorEffects:"_L1) || name == "WM"_L1)
+-                Qt6CTColors::copyGroupRecursive(KConfigGroup(scheme, name), KConfigGroup(config, name));
+-        }
+-
+-        const KConfigGroup srcKde(scheme, "KDE");
+-        for(const char *key : { "contrast", "frameContrast" })
+-        {
+-            if(srcKde.hasKey(key))
+-                group.writeEntry(key, srcKde.readEntry(key, QString()));
+-        }
+-
+-        //same as KDE's own scheme applier: remember which scheme file this is
+-        QFile schemeFile(schemePath);
+-        if(schemeFile.open(QIODevice::ReadOnly))
+-        {
+-            QCryptographicHash hash(QCryptographicHash::Sha1);
+-            hash.addData(&schemeFile);
+-            general.writeEntry("ColorSchemeHash", QString::fromLatin1(hash.result().toHex()));
+-        }
+-        general.writeEntry("ColorScheme", QFileInfo(schemePath).baseName());
+-        general.writeEntry("Name", KConfigGroup(scheme, "General").readEntry("Name", QFileInfo(schemePath).baseName()));
+-    }
+-    config->sync();
+-
+-    //running Oxygen styles and KDE-aware apps only re-read the colors when told to
+-    Qt6CTColors::notifyColorSchemeChanged();
++    Qt6CTColors::mirrorSchemeToKdeglobals(config, Qt6CT::isKColorScheme(schemePath) ? schemePath : QString(), true);
+ #endif
+ }
+ #endif
+diff --git a/src/qt6ct/main.cpp b/src/qt6ct/main.cpp
+--- a/src/qt6ct/main.cpp
++++ b/src/qt6ct/main.cpp
+@@ -34,9 +34,44 @@
+ #include <QtDebug>
+ #include "qt6ct.h"
+ #include "mainwindow.h"
++#if defined KF_CONFIGCORE_LIB && defined KF_COLORSCHEME_LIB
++#include <QCoreApplication>
++#include <QSettings>
++#include <KSharedConfig>
++#include "kcolorschemeload.h"
++
++//qt6ct --sync-kdeglobals [--force]
++//Headless: copies the color scheme selected in qt6ct.conf into kdeglobals (see Qt6CTColors::mirrorSchemeToKdeglobals).
++//Meant for hooks that rewrite the .colors file behind qt6ct's back (e.g. Noctalia's KColorScheme template).
++static int syncKdeglobals(int &argc, char **argv)
++{
++    QCoreApplication app(argc, argv);
++    const bool force = app.arguments().contains(QStringLiteral("--force"));
++
++    Qt6CT::initConfig();
++    QSettings settings(Qt6CT::configFile(), QSettings::IniFormat);
++    settings.beginGroup(QStringLiteral("Appearance"));
++    QString schemePath;
++    if(settings.value(QStringLiteral("custom_palette"), false).toBool())
++        schemePath = Qt6CT::resolvePath(settings.value(QStringLiteral("color_scheme_path")).toString());
++    if(!Qt6CT::isKColorScheme(schemePath))
++        schemePath.clear();
++
++    Qt6CTColors::mirrorSchemeToKdeglobals(KSharedConfig::openConfig(QStringLiteral("kdeglobals")), schemePath, force);
++    return 0;
++}
++#endif
+ 
+ int main(int argc, char **argv)
+ {
++#if defined KF_CONFIGCORE_LIB && defined KF_COLORSCHEME_LIB
++    for(int i = 1; i < argc; ++i)
++    {
++        if(qstrcmp(argv[i], "--sync-kdeglobals") == 0)
++            return syncKdeglobals(argc, argv);
++    }
++#endif
++
+     QApplication app(argc, argv);
+     QGuiApplication::setDesktopFileName(QStringLiteral("qt6ct"));
