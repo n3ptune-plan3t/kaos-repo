@@ -1,0 +1,43 @@
+pkgname=bifrost
+pkgver=2.1.4
+pkgrel=1
+pkgdesc='Cross-platform graphical Samsung firmware downloader (binary release with bundled JRE)'
+arch=('x86_64')
+url='https://github.com/zacharee/Bifrost'
+license=('MIT')
+depends=('alsa-lib' 'fontconfig' 'freetype2' 'gcc-libs' 'glibc' 'gtk3' 'libglvnd'
+         'libx11' 'libxext' 'libxi' 'libxrender' 'libxtst' 'zlib'
+         'ttf-dejavu' 'hicolor-icon-theme')
+optdepends=('xdg-utils: open links and downloaded files from the app')
+options=(!strip !debug)
+source=("${pkgname}-${pkgver}-linux-amd64.tar.gz::https://github.com/zacharee/Bifrost/releases/download/${pkgver}/bifrost-${pkgver}-linux-amd64.tar.gz"
+        "LICENSE-${pkgver}.txt::https://raw.githubusercontent.com/zacharee/Bifrost/${pkgver}/LICENSE.txt")
+sha256sums=('c57fe8355b6e6d851900c7fb1487634eed062976c32dc1fe96c2c968765f3905'
+            '778075b8a5fb9c5bc6ea65da17ad6adb0b5c69bbebf52a965d285487dafcd316')
+
+package() {
+    cd "${srcdir}/bifrost-${pkgver}"
+
+    # app + bundled JRE; the launcher is relocatable (rpath is $ORIGIN-based)
+    install -dm0755 "${pkgdir}/usr/lib/bifrost"
+    cp -a bin lib "${pkgdir}/usr/lib/bifrost/"
+
+    install -dm0755 "${pkgdir}/usr/bin"
+    ln -s /usr/lib/bifrost/bin/bifrost "${pkgdir}/usr/bin/bifrost"
+
+    # upstream's .desktop has Categories=GTK;Gnome; which is wrong for a downloader
+    install -Dm0644 share/applications/tk.zwander.samsungfirmwaredownloader.desktop \
+        "${pkgdir}/usr/share/applications/tk.zwander.samsungfirmwaredownloader.desktop"
+    sed -i 's|^Categories=.*|Categories=Utility;Network;|' \
+        "${pkgdir}/usr/share/applications/tk.zwander.samsungfirmwaredownloader.desktop"
+
+    install -Dm0644 share/metainfo/tk.zwander.samsungfirmwaredownloader.metainfo.xml \
+        "${pkgdir}/usr/share/metainfo/tk.zwander.samsungfirmwaredownloader.metainfo.xml"
+
+    for f in share/icons/hicolor/*/apps/bifrost.png; do
+        install -Dm0644 "$f" "${pkgdir}/usr/${f}"
+    done
+
+    install -Dm0644 "${srcdir}/LICENSE-${pkgver}.txt" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
