@@ -5,9 +5,9 @@ pkgdesc='Samsung firmware flashing tool (Odin protocol) with CLI and Qt6 GUI'
 arch=('x86_64')
 url='https://github.com/Llucs/odin4'
 license=('Apache-2.0')
-depends=('gcc-libs' 'glibc' 'libusb' 'qt6-base')
+depends=('crypto++' 'gcc-libs' 'glibc' 'libusb' 'qt6-base')
+makedepends=('cmake' 'ninja' 'imagemagick')
 # crypto++ is linked statically when libcryptopp.a is present
-makedepends=('cmake' 'ninja' 'crypto++' 'imagemagick')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Llucs/odin4/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('49a8461c86fbb865447b16c2706aafb2437d0dbc8df44b3238b5c87ab126d2ca')
 
@@ -15,6 +15,7 @@ build() {
     cmake -S "${pkgname}-${pkgver}" -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=None \
         -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
         -DODIN4_BUILD_GUI=ON \
         -DODIN4_BUILD_TESTS=ON
     cmake --build build
