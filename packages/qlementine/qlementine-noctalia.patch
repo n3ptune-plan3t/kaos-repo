@@ -1,0 +1,178 @@
+From 8ca6faae90075da34c6c88bf5d71a8acf66fd25c Mon Sep 17 00:00:00 2001
+From: claude <a@b.c>
+Date: Mon, 14 Dec 2026 18:27:40 +0000
+Subject: [PATCH] Plugin: follow Noctalia theme file with live reload and
+ dark/light fallback
+
+---
+ lib/CMakeLists.txt                      |  2 +
+ lib/src/style/NoctaliaThemeSync.cpp     | 80 +++++++++++++++++++++++++
+ lib/src/style/NoctaliaThemeSync.hpp     | 34 +++++++++++
+ lib/src/style/QlementineStylePlugin.cpp |  5 +-
+ 4 files changed, 120 insertions(+), 1 deletion(-)
+ create mode 100644 lib/src/style/NoctaliaThemeSync.cpp
+ create mode 100644 lib/src/style/NoctaliaThemeSync.hpp
+
+diff --git a/lib/CMakeLists.txt b/lib/CMakeLists.txt
+index 0ee9ad4..a5e1b54 100644
+--- a/lib/CMakeLists.txt
++++ b/lib/CMakeLists.txt
+@@ -433,6 +433,8 @@ qt_add_plugin(qlementinestyleplugin
+   OUTPUT_NAME qlementinestyleplugin
+   ${CMAKE_CURRENT_SOURCE_DIR}/src/style/QlementineStylePlugin.hpp
+   ${CMAKE_CURRENT_SOURCE_DIR}/src/style/QlementineStylePlugin.cpp
++  ${CMAKE_CURRENT_SOURCE_DIR}/src/style/NoctaliaThemeSync.hpp
++  ${CMAKE_CURRENT_SOURCE_DIR}/src/style/NoctaliaThemeSync.cpp
+   ${CMAKE_CURRENT_SOURCE_DIR}/src/style/qlementine_style_plugin.json
+   ${RESOURCES}
+ )
+diff --git a/lib/src/style/NoctaliaThemeSync.cpp b/lib/src/style/NoctaliaThemeSync.cpp
+new file mode 100644
+index 0000000..d81e597
+--- /dev/null
++++ b/lib/src/style/NoctaliaThemeSync.cpp
+@@ -0,0 +1,80 @@
++// SPDX-License-Identifier: MIT
++#include "NoctaliaThemeSync.hpp"
++
++#include <oclero/qlementine/style/QlementineStyle.hpp>
++#include <oclero/qlementine/style/Theme.hpp>
++#include <oclero/qlementine/style/ThemeManager.hpp>
++
++#include <QDir>
++#include <QFileInfo>
++#include <QGuiApplication>
++#include <QStandardPaths>
++#include <QStyleHints>
++
++namespace oclero::qlementine {
++QString NoctaliaThemeSync::themeFilePath() {
++  const auto env = qEnvironmentVariable("QLEMENTINE_THEME_FILE");
++  if (!env.isEmpty())
++    return env;
++  return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
++         + QStringLiteral("/qlementine/themes/noctalia.json");
++}
++
++NoctaliaThemeSync::NoctaliaThemeSync(QlementineStyle* style)
++  : QObject(style)
++  , _style(style)
++  , _path(themeFilePath()) {
++  _debounce.setSingleShot(true);
++  _debounce.setInterval(80);
++  connect(&_debounce, &QTimer::timeout, this, &NoctaliaThemeSync::reload);
++  connect(&_watcher, &QFileSystemWatcher::fileChanged, &_debounce, qOverload<>(&QTimer::start));
++  connect(&_watcher, &QFileSystemWatcher::directoryChanged, &_debounce, qOverload<>(&QTimer::start));
++
++  // Only matters while the theme file is absent.
++  if (auto* hints = QGuiApplication::styleHints()) {
++    connect(hints, &QStyleHints::colorSchemeChanged, &_debounce, qOverload<>(&QTimer::start));
++  }
++  reload();
++}
++
++void NoctaliaThemeSync::rewatch() {
++  // Atomic writers replace the inode, which drops the file watch: watch the file and the
++  // nearest existing parent directories so creation and replacement are both seen.
++  const QFileInfo info(_path);
++  if (info.exists() && !_watcher.files().contains(_path))
++    _watcher.addPath(_path);
++
++  QDir dir = info.dir();
++  for (int i = 0; i < 3; ++i) {
++    if (dir.exists()) {
++      if (!_watcher.directories().contains(dir.absolutePath()))
++        _watcher.addPath(dir.absolutePath());
++    }
++    if (!dir.cdUp())
++      break;
++  }
++}
++
++void NoctaliaThemeSync::applyFallback() {
++  const bool dark = ThemeManager::systemColorScheme() != Qt::ColorScheme::Light;
++  const auto resource = dark ? QStringLiteral(":/qlementine/resources/themes/dark.json")
++                             : QStringLiteral(":/qlementine/resources/themes/light.json");
++  _style->setThemeJsonPath(resource);
++}
++
++void NoctaliaThemeSync::reload() {
++  if (!_style)
++    return;
++  rewatch();
++  if (QFileInfo::exists(_path)) {
++    const auto theme = Theme::fromJsonPath(_path);
++    if (theme.has_value()) {
++      _style->setTheme(theme.value());
++      return;
++    }
++    // Half-written or invalid file: keep the current theme; the next change retriggers.
++    return;
++  }
++  applyFallback();
++}
++} // namespace oclero::qlementine
+diff --git a/lib/src/style/NoctaliaThemeSync.hpp b/lib/src/style/NoctaliaThemeSync.hpp
+new file mode 100644
+index 0000000..7f477ee
+--- /dev/null
++++ b/lib/src/style/NoctaliaThemeSync.hpp
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: MIT
++#pragma once
++
++#include <QFileSystemWatcher>
++#include <QObject>
++#include <QPointer>
++#include <QString>
++#include <QTimer>
++
++namespace oclero::qlementine {
++class QlementineStyle;
++
++/// Keeps a QlementineStyle in sync with a theme JSON file written by an external tool (Noctalia).
++/// Reloads when the file changes (including atomic replace). When the file is missing, falls back to the
++/// embedded light/dark theme matching the system color scheme.
++///
++/// File: $QLEMENTINE_THEME_FILE, else $XDG_CONFIG_HOME/qlementine/themes/noctalia.json
++class NoctaliaThemeSync : public QObject {
++  Q_OBJECT
++public:
++  explicit NoctaliaThemeSync(QlementineStyle* style);
++  static QString themeFilePath();
++
++private:
++  void reload();
++  void rewatch();
++  void applyFallback();
++
++  QPointer<QlementineStyle> _style;
++  QFileSystemWatcher _watcher;
++  QTimer _debounce;
++  QString _path;
++};
++} // namespace oclero::qlementine
+diff --git a/lib/src/style/QlementineStylePlugin.cpp b/lib/src/style/QlementineStylePlugin.cpp
+index e41445f..459cf21 100644
+--- a/lib/src/style/QlementineStylePlugin.cpp
++++ b/lib/src/style/QlementineStylePlugin.cpp
+@@ -3,12 +3,15 @@
+ 
+ #include "QlementineStylePlugin.hpp"
+ #include "oclero/qlementine/style/QlementineStyle.hpp"
++#include "NoctaliaThemeSync.hpp"
+ 
+ namespace oclero::qlementine {
+ 
+ QStyle* QlementineStylePlugin::create(const QString& key) {
+   if (key.toLower() == QStringLiteral("qlementine")) {
+-    return new QlementineStyle();
++    auto* style = new QlementineStyle();
++    new NoctaliaThemeSync(style); // child of style; follows Noctalia dark/light
++    return style;
+   }
+   return nullptr;
+ }
+-- 
+2.43.0
+
