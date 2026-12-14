@@ -1,0 +1,152 @@
+diff --git a/sway/scroll.5.scd b/sway/scroll.5.scd
+index fed754a3..78e54bf0 100644
+--- a/sway/scroll.5.scd
++++ b/sway/scroll.5.scd
+@@ -350,12 +350,14 @@ The following commands may only be used in the configuration file.
+ *layout_default_height* <number>
+ 	Default is _1.0_. Sets the default height for new windows
+ 	("horizontal" layouts) or rows ("vertical" layouts). _0_ means use the
+-	natural height of the window.
++	natural height of the window. Once a window of an application is manually
++	resized, new windows of that application start with that height instead.
+ 
+ *layout_default_width* <number>
+ 	Default is _0.5_. Sets the default width for new columns
+ 	("horizontal" layout) or windows ("vertical" layouts). _0_ means use the
+-	natural width of the window.
++	natural width of the window. Once a window of an application is manually
++	resized, new windows of that application start with that width instead.
+ 
+ *layout_heights* <array of numbers>
+ 	Default is _[0.33333333 0.5 0.66666667 1.0]_. These are the fractions
+diff --git a/sway/tree/layout.c b/sway/tree/layout.c
+index f0a53ec3..f305e26c 100644
+--- a/sway/tree/layout.c
++++ b/sway/tree/layout.c
+@@ -1,3 +1,5 @@
++#include <stdlib.h>
++#include <string.h>
+ #include "sway/tree/layout.h"
+ #include "sway/output.h"
+ #include "sway/tree/workspace.h"
+@@ -1168,11 +1170,67 @@ static void set_initial_height_fraction(struct sway_workspace *workspace,
+ 	}
+ }
+ 
++// Fractions of the workspace that the user last gave to the windows of each
++// app_id by resizing them manually. They are used instead of the natural size
++// of new windows when layout_default_{width|height} is 0.
++struct remembered_size {
++	char *key;
++	double width, height; // <= 0.0 means there is none
++};
++
++static list_t *remembered_sizes = NULL;
++
++static const char *remembered_size_key(struct sway_view *view) {
++	const char *key = view_get_app_id(view);
++	if (!key || !*key) {
++		key = view_get_class(view);
++	}
++	return key && *key ? key : NULL;
++}
++
++static struct remembered_size *remembered_size_get(struct sway_view *view,
++		bool create) {
++	const char *key = remembered_size_key(view);
++	if (!key) {
++		return NULL;
++	}
++	if (!remembered_sizes) {
++		if (!create) {
++			return NULL;
++		}
++		remembered_sizes = create_list();
++	}
++	for (int i = 0; i < remembered_sizes->length; ++i) {
++		struct remembered_size *rs = remembered_sizes->items[i];
++		if (strcmp(rs->key, key) == 0) {
++			return rs;
++		}
++	}
++	if (!create) {
++		return NULL;
++	}
++	struct remembered_size *rs = calloc(1, sizeof(*rs));
++	if (!rs) {
++		return NULL;
++	}
++	rs->key = strdup(key);
++	if (!rs->key) {
++		free(rs);
++		return NULL;
++	}
++	list_add(remembered_sizes, rs);
++	return rs;
++}
++
+ static double natural_width_fraction(struct sway_workspace *workspace,
+ 		struct sway_container *con) {
+ 	if (!con->view) {
+ 		return 0.5;
+ 	}
++	struct remembered_size *rs = remembered_size_get(con->view, false);
++	if (rs && rs->width > 0.0) {
++		return fmin(rs->width, 1.0);
++	}
+ 	double width = view_surface_to_layout(con->view, con->view->natural_width);
+ 	if (con->pending.border == B_PIXEL || con->pending.border == B_NORMAL) {
+ 		width += 2 * con->pending.border_thickness;
+@@ -1185,6 +1243,10 @@ static double natural_height_fraction(struct sway_workspace *workspace,
+ 	if (!con->view) {
+ 		return 0.5;
+ 	}
++	struct remembered_size *rs = remembered_size_get(con->view, false);
++	if (rs && rs->height > 0.0) {
++		return fmin(rs->height, 1.0);
++	}
+ 	double height = view_surface_to_layout(con->view, con->view->natural_height);
+ 	if (con->pending.border == B_PIXEL || con->pending.border == B_NORMAL) {
+ 		height += 2 * con->pending.border_thickness;
+@@ -5077,6 +5139,32 @@ static bool split_set_share(struct sway_container *container,
+ 	return true;
+ }
+ 
++// Remember the size a view was manually resized to, so the next windows of the
++// same app can start with it
++static void remember_view_size(struct sway_container *con,
++		enum sway_layout_axis axis) {
++	if (!con->view) {
++		return;
++	}
++	const double fraction = container_axis_fraction(con, axis);
++	if (fraction <= 0.0) {
++		return;
++	}
++	struct remembered_size *rs = remembered_size_get(con->view, true);
++	if (!rs) {
++		return;
++	}
++	if (axis & AXIS_HORIZONTAL) {
++		rs->width = fraction;
++	} else {
++		rs->height = fraction;
++	}
++}
++
++static void remember_view_size_iterator(struct sway_container *con, void *data) {
++	remember_view_size(con, *(enum sway_layout_axis *)data);
++}
++
+ bool layout_resize_set_fraction(struct sway_container *container,
+ 		enum sway_layout_axis axis, double fraction) {
+ 	struct sway_workspace *workspace = container->pending.workspace;
+@@ -5101,6 +5189,8 @@ bool layout_resize_set_fraction(struct sway_container *container,
+ 	if (changed) {
+ 		// A resize overrides the sizes toggle_size saved
+ 		layout_tiling_resize_callback(target);
++		remember_view_size(target, axis);
++		container_for_each_child(target, remember_view_size_iterator, &axis);
+ 	}
+ 	return changed;
+ }
