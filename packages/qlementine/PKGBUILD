@@ -1,0 +1,35 @@
+pkgname=qlementine
+pkgver=1.6.0
+pkgrel=1
+pkgdesc="Modern QStyle for desktop Qt6 applications"
+arch=('x86_64')
+url="https://github.com/oclero/qlementine"
+license=('MIT')
+depends=('qt6-base' 'qt6-svg' 'libxcb')
+makedepends=('cmake' 'ninja' 'pkg-config')
+options=('staticlibs')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('91b0a94c4fc7ea29c4fbeb2d9894aec5d1cbcd654aa3389974bdf6933355a4ec')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  # Upstream hardcodes -Werror; new GCC releases turn harmless warnings into failures
+  sed -i 's/-Wall -Wextra -Werror/-Wall -Wextra/' lib/CMakeLists.txt
+}
+
+build() {
+  cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DBUILD_SHARED_LIBS=ON \
+    -DQLEMENTINE_BUILD_STATIC=ON \
+    -DQLEMENTINE_SANDBOX=OFF \
+    -DQLEMENTINE_SHOWCASE=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$pkgname-$pkgver/LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
