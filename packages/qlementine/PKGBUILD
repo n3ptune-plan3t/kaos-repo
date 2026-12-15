@@ -1,6 +1,6 @@
 pkgname=qlementine
 pkgver=1.6.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Modern QStyle for desktop Qt6 applications"
 arch=('x86_64')
 url="https://github.com/oclero/qlementine"
@@ -11,15 +11,19 @@ options=('staticlibs')
 source=(
   "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
   "qlementine-noctalia.patch"
+  "qlementine-v1.6.0-ui-fixes.patch"
 )
 sha256sums=(
   '91b0a94c4fc7ea29c4fbeb2d9894aec5d1cbcd654aa3389974bdf6933355a4ec'
   '1de9d43eb78b39b9d117d88f4dfa7d7c7ab07472a521c0e9ce124448a16a35d8'
+  '55295d6538f4de2d9800dd12a9f198535f12d76a092bd739958c04d516ea774c'
 )
 
 prepare() {
   cd "$pkgname-$pkgver"
   patch -Np1 -i "$srcdir/qlementine-noctalia.patch"
+  patch -Np1 -i "$srcdir/qlementine-v1.6.0-ui-fixes.patch"
+
   # Upstream hardcodes -Werror; new GCC releases turn harmless warnings into failures
   sed -i 's/-Wall -Wextra -Werror/-Wall -Wextra/' lib/CMakeLists.txt
 }

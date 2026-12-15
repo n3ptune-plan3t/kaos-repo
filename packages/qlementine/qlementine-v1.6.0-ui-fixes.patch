@@ -1,0 +1,99 @@
+From e96efecb0a4e8e905b66392049aa442ea8db4483 Mon Sep 17 00:00:00 2001
+From: claude <a@b.c>
+Date: Tue, 15 Dec 2026 04:17:59 +0000
+Subject: [PATCH 1/2] Noctalia-friendly UI: visible active tab (accent bar,
+ muted idle tabs), high-contrast slider handle
+
+---
+ lib/src/style/QlementineStyle.cpp | 25 +++++++++++++++++++------
+ 1 file changed, 19 insertions(+), 6 deletions(-)
+
+diff --git a/lib/src/style/QlementineStyle.cpp b/lib/src/style/QlementineStyle.cpp
+index e4d61b8..80385d7 100644
+--- a/lib/src/style/QlementineStyle.cpp
++++ b/lib/src/style/QlementineStyle.cpp
+@@ -1566,6 +1566,17 @@ void QlementineStyle::drawControl(ControlElement ce, const QStyleOption* opt, QP
+               tabIsSelected ? RadiusesF(radius, radius, radius, radius) : RadiusesF(radius, radius, 0., 0.);
+             drawTab(p, localRect, radiuses, bgColor, drawShadow, _impl->theme.shadowColor2);
+           }
++          // Accent indicator on the selected tab.
++          if (tabIsSelected && !isMoving && mouse != MouseState::Disabled) {
++            const auto barH = 2.;
++            const auto inset = radius;
++            const auto r = QRectF(localRect);
++            const auto bar = QRectF(r.left() + inset, r.top(), qMax(0., r.width() - 2. * inset), barH);
++            p->setRenderHint(QPainter::Antialiasing, true);
++            p->setPen(Qt::NoPen);
++            p->setBrush(_impl->theme.primaryColor);
++            p->drawRoundedRect(bar, barH / 2., barH / 2.);
++          }
+         }
+       }
+       return;
+@@ -3432,9 +3443,9 @@ void QlementineStyle::drawComplexControl(
+             p->setCompositionMode(compModebackup);
+           }
+ 
+-          p->setPen(Qt::NoPen);
++          p->setPen(QPen(_impl->theme.backgroundColorMain2, 1.5));
+           p->setBrush(currentHandleBgColor);
+-          p->drawEllipse(handleRect);
++          p->drawEllipse(QRectF(handleRect).adjusted(.75, .75, -.75, -.75));
+         }
+       }
+       return;
+@@ -6107,7 +6118,9 @@ QColor const& QlementineStyle::tabBackgroundColor(MouseState const mouse, Select
+ }
+ 
+ QColor const& QlementineStyle::tabForegroundColor(MouseState const mouse, SelectionState const selected) const {
+-  Q_UNUSED(selected)
++  // Idle, unselected tabs use the muted text color so the active tab stands out.
++  if (mouse == MouseState::Normal && selected != SelectionState::Selected)
++    return _impl->theme.secondaryAlternativeColor;
+   return buttonForegroundColor(mouse, ColorRole::Secondary);
+ }
+ 
+@@ -6237,11 +6250,11 @@ QColor const& QlementineStyle::sliderHandleColor(MouseState const mouse) const {
+   if (mouse == MouseState::Disabled)
+     return _impl->theme.neutralColorDisabled;
+   else if (mouse == MouseState::Pressed)
+-    return _impl->theme.primaryColorForegroundPressed;
++    return _impl->theme.secondaryColorPressed;
+   else if (mouse == MouseState::Hovered)
+-    return _impl->theme.primaryColorForegroundHovered;
++    return _impl->theme.secondaryColorHovered;
+   else
+-    return _impl->theme.primaryColorForeground;
++    return _impl->theme.secondaryColor;
+ }
+ 
+ QColor const& QlementineStyle::sliderTickColor(MouseState const mouse) const {
+-- 
+2.43.0
+
+
+From db363d1cbdc4740055a4cf9e44c8dc2534dfe3ba Mon Sep 17 00:00:00 2001
+From: claude <a@b.c>
+Date: Tue, 15 Dec 2026 04:26:34 +0000
+Subject: [PATCH 2/2] Placeholder text uses muted text color (WCAG 4.5:1)
+
+---
+ lib/src/style/Theme.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/src/style/Theme.cpp b/lib/src/style/Theme.cpp
+index 0bf39db..71a5325 100644
+--- a/lib/src/style/Theme.cpp
++++ b/lib/src/style/Theme.cpp
+@@ -376,7 +376,7 @@ void Theme::initializePalette() {
+   palette.setColor(QPalette::ColorGroup::Disabled, QPalette::ColorRole::Text, secondaryColorDisabled);
+   palette.setColor(QPalette::ColorGroup::All, QPalette::ColorRole::WindowText, secondaryColor);
+   palette.setColor(QPalette::ColorGroup::Disabled, QPalette::ColorRole::WindowText, secondaryColorDisabled);
+-  palette.setColor(QPalette::ColorGroup::All, QPalette::ColorRole::PlaceholderText, secondaryColorDisabled);
++  palette.setColor(QPalette::ColorGroup::All, QPalette::ColorRole::PlaceholderText, secondaryAlternativeColor);
+   palette.setColor(QPalette::ColorGroup::Disabled, QPalette::ColorRole::PlaceholderText, secondaryColorDisabled);
+   palette.setColor(QPalette::ColorGroup::All, QPalette::ColorRole::Link, primaryColor);
+   palette.setColor(QPalette::ColorGroup::Disabled, QPalette::ColorRole::Link, secondaryColorDisabled);
+-- 
+2.43.0
+
