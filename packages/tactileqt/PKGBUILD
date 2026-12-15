@@ -1,7 +1,7 @@
 # Maintainer: n3ptune-plan3t
 pkgname=tactileqt
 pkgver=2.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Texture-capable Qt6 Fusion alternative, Wayland blur/CSD engine and KDE-integrated platform theme (qt6ct replacement)'
 arch=('x86_64')
 url='https://github.com/n3ptune-plan3t/tactileqt'
@@ -20,6 +20,62 @@ makedepends=('cmake'
              'extra-cmake-modules')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('9e3024be728f4c550f598fece225541c6497e35cbea1a68055390086c88afb4f')
+
+prepare() {
+    cd "$pkgname-$pkgver"
+
+    # Qt 6.12 replaced QWaylandWindow::setMouseCursor() with applyCursor()
+    patch -Np1 <<'EOF'
+--- a/src/decoration/tactiledecoration.cpp
++++ b/src/decoration/tactiledecoration.cpp
+@@ -1,6 +1,7 @@
+ #include "tactiledecoration.h"
+ #include "kdecolorscheme.h"
+ 
++#include <QCursor>
+ #include <QGuiApplication>
+ #include <QLinearGradient>
+ #include <QPainter>
+@@ -18,6 +19,19 @@
+ constexpr qreal kButtonSize = 22.0;
+ constexpr qreal kButtonSpacing = 6.0;
+ constexpr qreal kButtonMarginRight = 8.0;
++
++// QWaylandWindow::setMouseCursor() was replaced by applyCursor() in newer Qt
++// (6.12). Pick whichever private API the installed Qt provides.
++template <typename Window, typename Device>
++void setResizeCursor(Window *window, Device *device, Qt::CursorShape shape)
++{
++    const QCursor cursor(shape);
++    if constexpr (requires { window->applyCursor(device, cursor); }) {
++        window->applyCursor(device, cursor);
++    } else if constexpr (requires { window->setMouseCursor(device, cursor); }) {
++        window->setMouseCursor(device, cursor);
++    }
++}
+ } // namespace
+ 
+ TactileWaylandDecoration::TactileWaylandDecoration()
+@@ -207,13 +221,13 @@
+     const bool bottom = local.y() >= r.height() - kBorderWidth - 3;
+ 
+     if ((top && left) || (bottom && right)) {
+-        waylandWindow()->setMouseCursor(inputDevice, Qt::SizeFDiagCursor);
++        setResizeCursor(waylandWindow(), inputDevice, Qt::SizeFDiagCursor);
+     } else if ((top && right) || (bottom && left)) {
+-        waylandWindow()->setMouseCursor(inputDevice, Qt::SizeBDiagCursor);
++        setResizeCursor(waylandWindow(), inputDevice, Qt::SizeBDiagCursor);
+     } else if (left || right) {
+-        waylandWindow()->setMouseCursor(inputDevice, Qt::SizeHorCursor);
++        setResizeCursor(waylandWindow(), inputDevice, Qt::SizeHorCursor);
+     } else if (top || bottom) {
+-        waylandWindow()->setMouseCursor(inputDevice, Qt::SizeVerCursor);
++        setResizeCursor(waylandWindow(), inputDevice, Qt::SizeVerCursor);
+     } else {
+         waylandWindow()->restoreMouseCursor(inputDevice);
+     }
+EOF
+}
 
 build() {
     cmake -S "$pkgname-$pkgver" -B build -G Ninja \
