@@ -1,22 +1,25 @@
 # Maintainer: n3ptune-plan3t
 pkgname=tactileqt
-pkgver=0.0.1
+pkgver=2.0.0
 pkgrel=1
-pkgdesc='Texture-capable Qt6 Fusion alternative and KDE-integrated platform theme (qt6ct replacement)'
+pkgdesc='Texture-capable Qt6 Fusion alternative, Wayland blur/CSD engine and KDE-integrated platform theme (qt6ct replacement)'
 arch=('x86_64')
 url='https://github.com/n3ptune-plan3t/tactileqt'
 license=('MIT')
 depends=('qt6-base'
          'qt6-svg'
          'qt6-declarative'
+         'qt6-wayland'
+         'wayland'
          'kconfig6'
          'kcolorscheme'
          'kiconthemes6')
 makedepends=('cmake'
              'ninja'
+             'pkg-config'
              'extra-cmake-modules')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
-sha256sums=('f763efc9e1c953daa3c069e69d0902403889265c1bc2f0196286f7d58e918754')
+sha256sums=('9e3024be728f4c550f598fece225541c6497e35cbea1a68055390086c88afb4f')
 
 build() {
     cmake -S "$pkgname-$pkgver" -B build -G Ninja \
@@ -27,6 +30,8 @@ build() {
         -DTACTILEQT_BUILD_TESTS=ON \
         -DTACTILEQT_ENABLE_KF6=ON \
         -DTACTILEQT_ENABLE_DBUS=ON \
+        -DTACTILEQT_ENABLE_WAYLAND_BLUR=ON \
+        -DTACTILEQT_BUILD_WAYLAND_DECORATION=ON \
         -Wno-dev
     cmake --build build
 }
@@ -37,5 +42,10 @@ check() {
 
 package() {
     DESTDIR="$pkgdir" cmake --install build
-    install -Dm644 "$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+    local _plug="$pkgdir/usr/lib/qt6/plugins"
+    test -f "$_plug/wayland-decoration-client/libtactile-decoration.so" ||
+        { echo "Wayland CSD decoration plugin was not built"; return 1; }
+    readelf -d "$_plug/platformthemes/libtactileqt.so" | grep -q 'libwayland-client' ||
+        { echo "Wayland blur support was not built"; return 1; }
 }
