@@ -1,0 +1,53 @@
+pkgname=tactileqt
+pkgver=0.0.1
+pkgrel=1
+pkgdesc="Texture-capable Qt6 Fusion alternative and KDE-integrated Qt6 platform theme (qt6ct replacement)"
+arch=('x86_64')
+url="https://github.com/n3ptune-plan3t/tactileqt"
+license=('MIT')
+depends=(
+  'qt6-base'
+  'qt6-svg'
+  'qt6-declarative'
+)
+makedepends=(
+  'cmake'
+  'ninja'
+  'qt6-tools'
+  'kconfig'
+  'kcolorscheme'
+  'kiconthemes'
+)
+optdepends=(
+  'kconfig: native KDE config integration and kdeglobals sync'
+  'kcolorscheme: full KF6 KColorScheme palette support'
+  'kiconthemes: KIconEngine support for KDE/Plasma monochrome icons'
+  'qqc2-desktop-style6: KDE desktop styling for Qt Quick Controls 2 / Kirigami apps'
+  'xdg-desktop-portal-kde: native KDE file/color/font dialogs'
+)
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com{pkgver}.tar.gz")
+sha256sums=('f763efc9e1c953daa3c069e69d0902403889265c1bc2f0196286f7d58e918754')
+
+build() {
+  local _qt6_plugindir
+  _qt6_plugindir="$(qtpaths6 --plugin-dir 2>/dev/null || echo /usr/lib/qt6/plugins)"
+
+  cmake -B build -S "${pkgname}-${pkgver}" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DPLUGINDIR="${_qt6_plugindir}" \
+    -DTACTILEQT_BUILD_TESTS=ON \
+    -DTACTILEQT_ENABLE_KF6=ON \
+    -DTACTILEQT_ENABLE_DBUS=ON
+
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install build
+  install -Dm644 "${pkgname}-${pkgver}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
