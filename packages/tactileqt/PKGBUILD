@@ -46,6 +46,6 @@ package() {
     local _plug="$pkgdir/usr/lib/qt6/plugins"
     test -f "$_plug/wayland-decoration-client/libtactile-decoration.so" ||
         { echo "Wayland CSD decoration plugin was not built"; return 1; }
-    readelf -d "$_plug/platformthemes/libtactileqt.so" | grep -q 'libwayland-client' ||
+    grep -aq 'libwayland-client\.so' "$_plug/platformthemes/libtactileqt.so" ||
         { echo "Wayland blur support was not built"; return 1; }
 }
