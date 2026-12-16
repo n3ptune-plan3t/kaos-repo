@@ -9,7 +9,7 @@ depends=('qt6-base' 'qt6-svg' 'qt6-declarative' 'qt6-wayland' 'wayland'
          'kconfig6' 'kcolorscheme' 'kiconthemes6')
 makedepends=('cmake' 'ninja' 'pkg-config')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/n3ptune-plan3t/Kute/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('sha256:e352191c198f8f15c427d51b9577f410b0016e5429a9bc3f723eb78d2596b254')
+sha256sums=('ae8a6449597066c9f30c66ee3b6b27e275400b0345b6d43869202031e696618a')
 
 build() {
   cmake -B build -S Kute-$pkgver -G Ninja \
