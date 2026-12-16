@@ -1,0 +1,30 @@
+pkgname=kute
+pkgver=0.0.3
+pkgrel=1
+pkgdesc="Texture-capable Qt6 Fusion alternative, Wayland blur/CSD engine and KDE-integrated platform theme"
+arch=('x86_64')
+url="https://github.com/n3ptune-plan3t/Kute"
+license=('MIT')
+depends=('qt6-base' 'qt6-svg' 'qt6-declarative' 'qt6-wayland' 'wayland'
+         'kconfig6' 'kcolorscheme' 'kiconthemes6')
+makedepends=('cmake' 'ninja' 'pkg-config')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/n3ptune-plan3t/Kute/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('3bb6907d2e2eeb983bcb71f41051a6a9fc0b7ac69ea3c59393324fde8c2c0695')
+
+build() {
+  cmake -B build -S Kute-$pkgver -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DKUTE_BUILD_TESTS=OFF \
+    -DKUTE_ENABLE_KF6=ON \
+    -DKUTE_ENABLE_DBUS=ON \
+    -DKUTE_ENABLE_WAYLAND_BLUR=ON \
+    -DKUTE_BUILD_WAYLAND_DECORATION=ON
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 Kute-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
