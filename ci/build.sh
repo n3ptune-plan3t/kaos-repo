@@ -5,12 +5,11 @@
 # Inputs:
 #   packages/$PKG/PKGBUILD
 #   existing/assets.txt             names already on the release
-#   existing/<repo>.db.tar.gz       the currently published db (if any)
 #
 # Outputs, in out/:
 #   *.pkg.tar.*                     packages built now (empty if up to date)
-#   <repo>.db / <repo>.db.tar.gz    updated database (only if built)
-#   stale.txt                       older release assets to delete afterwards
+# The database is NOT touched here: build jobs run in parallel and ci/publish.sh
+# (one job, after all builds) adds every new package to it.
 #
 # Env:
 #   PKG        package folder name under packages/      (required)
@@ -31,8 +30,20 @@ PUBLISHED="$EXISTING/assets.txt"
 BUILD=/home/builder/build
 
 mkdir -p "$OUT" "$EXISTING"; touch "$PUBLISHED"
-: > "$OUT/stale.txt"
 [[ -f "$SRC/PKGBUILD" ]] || { echo "::error::$SRC/PKGBUILD not found"; exit 1; }
+
+# speed: parallel downloads, every core for compiling, fast zstd. The workflow
+# mounts a cached pacman package dir on /var/cache/pacman/pkg and a source
+# cache on /srcdest, so repeated runs do not download the same files again.
+grep -q '^ParallelDownloads' /etc/pacman.conf ||
+  sed -i '/^\[options\]/a ParallelDownloads = 10' /etc/pacman.conf
+cat >> /etc/makepkg.conf <<'EOF'
+MAKEFLAGS="-j$(nproc)"
+COMPRESSZST=(zstd -c -T0 -3 -)
+SRCDEST=/srcdest
+EOF
+mkdir -p /srcdest
+trap 'pacman -Sc --noconfirm >/dev/null 2>&1 || true' EXIT   # keep the saved cache small
 
 # warn when the builder image is old (it is rebuilt weekly)
 if [[ -f /etc/kaos-builder-image ]]; then
@@ -77,6 +88,7 @@ echo "::endgroup::"
 id builder &>/dev/null || useradd -m builder
 echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
 chmod 0440 /etc/sudoers.d/builder
+chown builder:builder /srcdest
 # run a command as the unprivileged user without PAM or extra tools:
 # coreutils' chroot can switch uid/gid via --userspec (root's own "/" as the new root)
 as_builder() {
@@ -86,11 +98,6 @@ as_builder() {
 rm -rf "$BUILD"; mkdir -p "$BUILD"
 work="$BUILD/$PKG"
 cp -a "$SRC" "$work"; chown -R builder:builder "$BUILD"
-
-pkgname_of() {  # foo-1.2-1-x86_64.pkg.tar.zst -> foo
-  sed -E 's/-[^-]+-[^-]+-[^-]+\.pkg\.tar\..*$//' <<<"$1"
-}
-is_pkgfile() { [[ "$1" == *.pkg.tar.* && "$1" != *.sig ]]; }
 
 mapfile -t want < <(as_builder bash -c "cd '$work' && makepkg --packagelist" | xargs -r -n1 basename)
 echo "expected files: ${want[*]:-unknown}"
@@ -119,27 +126,5 @@ as_builder bash -c "cd '$work' && makepkg -f --noconfirm ${MAKEPKG_FLAGS:-}"
 mapfile -t new < <(cd "$work" && ls -1 ./*.pkg.tar.* 2>/dev/null | grep -v '\.sig$' | xargs -r -n1 basename)
 (( ${#new[@]} )) || { echo "::error::makepkg produced no package"; exit 1; }
 
-for f in "${new[@]}"; do
-  cp -f "$work/$f" "$OUT/$f"
-  name="$(pkgname_of "$f")"
-  # older versions of this package already on the release become stale
-  while read -r a; do
-    if [[ -n "$a" && "$a" != "$f" ]] && is_pkgfile "$a" && [[ "$(pkgname_of "$a")" == "$name" ]]; then
-      echo "$a" >> "$OUT/stale.txt"
-    fi
-  done < "$PUBLISHED"
-done
-sort -u -o "$OUT/stale.txt" "$OUT/stale.txt"
-
-# database: start from the published one, add what was built
-cd "$OUT"
-[[ -f "$EXISTING/$REPO_NAME.db.tar.gz" ]] && cp "$EXISTING/$REPO_NAME.db.tar.gz" .
-repo-add "$REPO_NAME.db.tar.gz" "${new[@]}"
-# release assets are plain files: replace symlinks with real copies
-for kind in db files; do
-  if [[ -e "$REPO_NAME.$kind.tar.gz" ]]; then
-    rm -f "$REPO_NAME.$kind"; cp "$REPO_NAME.$kind.tar.gz" "$REPO_NAME.$kind"
-  fi
-done
-rm -f ./*.old
+for f in "${new[@]}"; do cp -f "$work/$f" "$OUT/$f"; done
 ls -la "$OUT"

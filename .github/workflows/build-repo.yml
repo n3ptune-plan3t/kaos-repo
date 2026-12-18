@@ -8,8 +8,11 @@ name: build-repo
 #                        or "all" / empty for everything (already-published
 #                        versions are skipped, so this is cheap)
 #
-# Packages build one at a time, in packages/build-order.txt order when that
-# file exists, and each one is published as soon as it is built.
+# Every package builds in its own job on its own runner, up to 4 at the same
+# time (strategy.max-parallel). Packages already published are skipped before
+# any container starts. When all builds are done, ONE publish job updates the
+# database and uploads everything, so parallel jobs never race on the db.
+# Packages that depend on each other need the dependency published first.
 #
 # Users add:
 #   [<repo-name>]
@@ -81,6 +84,7 @@ jobs:
           INPUT_PACKAGES: ${{ inputs.packages }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          FORCE: ${{ inputs.force || 'false' }}
         run: |
           set -euo pipefail
           # every package folder, build-order.txt entries first
@@ -100,6 +104,27 @@ jobs:
               changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- packages | cut -d/ -f2 | sort -u)"
               picked="$(order | grep -Fxf <(echo "$changed") || true)"
             fi
+          fi
+          # skip packages whose current version is already on the release, so
+          # no runner has to pull the image and update a container for nothing
+          if [ "$FORCE" != "true" ] && [ -n "$picked" ]; then
+            assets="$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | tr ':' '.' || true)"
+            is_current() (
+              set +eu; cd "packages/$1" || exit 1
+              case "$1" in *-git|*-svn|*-hg) exit 1;; esac
+              srcdir=/tmp startdir=$PWD; source ./PKGBUILD >/dev/null 2>&1 || exit 1
+              declare -F pkgver >/dev/null && exit 1
+              a=x86_64; [[ " ${arch[*]} " == *" any "* ]] && a=any
+              for n in "${pkgname[@]}"; do
+                grep -qE "^$(printf '%s' "$n-${epoch:+$epoch.}$pkgver-$pkgrel-$a.pkg.tar." | sed 's/[][\.*^$+?(){}|]/\\&/g')" <<<"$assets" || exit 1
+              done
+            )
+            keep=""
+            while read -r p; do
+              [ -z "$p" ] && continue
+              if is_current "$p"; then echo "up to date: $p"; else keep+="$p"$'\n'; fi
+            done <<<"$picked"
+            picked="$(printf '%s' "$keep" | sed '/^$/d')"
           fi
           echo "building: $(echo "$picked" | tr '\n' ' ')"
           if [ -z "$picked" ]; then
@@ -122,7 +147,7 @@ jobs:
       method: mirror
       mirror: ${{ vars.KAOS_MIRROR }}
 
-  # 3. one job per package, strictly one at a time
+  # 3. one job per package, several at the same time
   build:
     needs: [plan, image]
     if: >-
@@ -133,11 +158,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
-      contents: write   # create the release / upload assets
+      contents: read
       packages: read    # pull the builder image
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 4   # set to 1 to build strictly one after another
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     name: build ${{ matrix.package }}
     env:
@@ -154,13 +179,29 @@ jobs:
 
       - name: What is already published
         run: |
-          mkdir -p existing out
+          mkdir -p existing out .cache/pacman .cache/src
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > existing/assets.txt
-            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D existing -p "${REPO_NAME}.db.tar.gz" || true
           else
             : > existing/assets.txt
           fi
+
+      # downloaded packages and sources, one cache per package and ISO week;
+      # a new week starts from the previous week's cache
+      - name: Cache key
+        id: week
+        run: echo "w=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pacman + source cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/pacman
+            .cache/src
+          key: build-${{ matrix.package }}-${{ steps.week.outputs.w }}
+          restore-keys: |
+            build-${{ matrix.package }}-
 
       - name: Build in the KaOS container
         run: |
@@ -169,8 +210,73 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker pull "$image"
           docker run --rm -v "$PWD:/work" -w /work \
+            -v "$PWD/.cache/pacman:/var/cache/pacman/pkg" \
+            -v "$PWD/.cache/src:/srcdest" \
             -e PKG -e FORCE -e REPO_NAME -e TAG -e GITHUB_REPOSITORY \
             "$image" bash ci/build.sh
+
+      - name: Hand files back to the runner user
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" .cache out || true
+
+      - name: Save pacman + source cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/pacman
+            .cache/src
+          key: build-${{ matrix.package }}-${{ steps.week.outputs.w }}
+
+      - name: Keep the packages for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.package }}
+          path: out/*.pkg.tar.*
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 1
+
+  # 4. once, after every build: update the database and publish
+  publish:
+    needs: [plan, build]
+    if: >-
+      ${{ !cancelled()
+          && needs.plan.outputs.has_packages == 'true'
+          && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the release / upload assets
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: /ci/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true   # nothing was built: no artifacts
+        with:
+          pattern: pkg-*
+          path: out
+          merge-multiple: true
+
+      - name: Update the repository database
+        run: |
+          set -euo pipefail
+          mkdir -p existing out
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > existing/assets.txt
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D existing -p "${REPO_NAME}.db.tar.gz" || true
+          else
+            : > existing/assets.txt
+          fi
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kaos-builder:latest"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$image"
+          docker run --rm -v "$PWD:/work" -w /work -e REPO_NAME "$image" bash ci/publish.sh
 
       - name: Publish to the release
         run: |

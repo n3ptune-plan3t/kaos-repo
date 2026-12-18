@@ -37,15 +37,15 @@ manually with `method = iso` and a direct KaOS ISO URL.
 
 | workflow | when | what |
 |---|---|---|
-| `build-repo` | push to `main` touching `packages/**`; manual | builds changed packages (manual: names or `all`), one at a time, each published right after it builds |
+| `build-repo` | push to `main` touching `packages/**`; manual | builds changed packages (manual: names or `all`), up to 4 in parallel on separate runners, then one job updates the db and publishes. Up-to-date packages are skipped before any runner starts; pacman downloads and sources are cached |
 | `bootstrap-kaos-image` | weekly (Sun 03:00 UTC); manual; automatically if the image is missing | rebuilds `ghcr.io/<owner>/kaos-builder:latest` and prunes old image versions |
 | `check-updates` | daily; manual | compares each PKGBUILD with upstream, keeps one issue per outdated package |
 
 ## Adding a package
 
 1. `packages/<name>/PKGBUILD` (+ any support files).
-2. Optional: `packages/build-order.txt`, one folder name per line, when your
-   own packages depend on each other (listed ones build first, in that order).
+2. Packages that depend on each other: the dependency must already be published
+   (build it first); jobs of one run do not see each other's output.
 3. Optional: an entry in `scripts/update-check.json` if upstream can't be
    worked out from the PKGBUILD (see the header of `scripts/check-updates.py`).
 4. Push. Check dependency names against the KaOS repos first with
