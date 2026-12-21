@@ -88,7 +88,7 @@ echo "::endgroup::"
 id builder &>/dev/null || useradd -m builder
 echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
 chmod 0440 /etc/sudoers.d/builder
-chown builder:builder /srcdest
+chown -R builder:builder /srcdest
 # run a command as the unprivileged user without PAM or extra tools:
 # coreutils' chroot can switch uid/gid via --userspec (root's own "/" as the new root)
 as_builder() {
