@@ -1,0 +1,69 @@
+pkgname=waterfox
+pkgver=6.7.10
+pkgrel=1
+pkgdesc="Privacy-conscious, customizable web browser (binary release)"
+arch=('x86_64')
+url="https://www.waterfox.net"
+license=('MPL-2.0')
+depends=('gtk3' 'libxt' 'startup-notification' 'mailcap' 'shared-mime-info'
+         'dbus-glib' 'nss' 'alsa-lib' 'pulseaudio' 'ffmpeg' 'ttf-dejavu'
+         'hicolor-icon-theme' 'desktop-file-utils')
+optdepends=('networkmanager: location detection via Wi-Fi'
+            'libnotify: notification integration'
+            'speech-dispatcher: text-to-speech'
+            'hunspell-en: English spell checking')
+options=('!strip')
+source=("waterfox-$pkgver.tar.bz2::https://cdn.waterfox.com/waterfox/releases/$pkgver/Linux_x86_64/waterfox-$pkgver.tar.bz2")
+sha512sums=('18a240ded5c17fe5297747186e55ae8afc9eb7d44c28a1478795962ce239523bda23303d7c2e808d32ddfea350620686c310ecaabc9f4fed1e73e525607cf00d')
+
+package() {
+  install -d "$pkgdir"/{opt,usr/bin}
+  cp -a "$srcdir/waterfox" "$pkgdir/opt/waterfox"
+  ln -s /opt/waterfox/waterfox "$pkgdir/usr/bin/waterfox"
+
+  local i
+  for i in 16 32 48 64 128; do
+    install -d "$pkgdir/usr/share/icons/hicolor/${i}x${i}/apps"
+    ln -s "/opt/waterfox/browser/chrome/icons/default/default$i.png" \
+      "$pkgdir/usr/share/icons/hicolor/${i}x${i}/apps/waterfox.png"
+  done
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/waterfox.desktop" <<END
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Waterfox
+GenericName=Web Browser
+Comment=Browse the World Wide Web
+Exec=waterfox %u
+Icon=waterfox
+Terminal=false
+StartupNotify=true
+StartupWMClass=waterfox-default
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;profile-manager;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=waterfox --new-window
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=waterfox --private-window
+
+[Desktop Action profile-manager]
+Name=Profile Manager
+Exec=waterfox --ProfileManager
+END
+
+  # pacman handles updates, so turn off the built-in updater
+  install -Dm644 /dev/stdin "$pkgdir/opt/waterfox/distribution/policies.json" <<END
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "DontCheckDefaultBrowser": true
+  }
+}
+END
+}
