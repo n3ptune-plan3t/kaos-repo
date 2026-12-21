@@ -23,16 +23,14 @@ source=("${pkgname}-src::git+${url}.git"
         'scroll-portals.conf'
         'scroll-session'
         'scroll'
-        'scroll.target'
-        'scroll-remember-manual-size.patch')
+        'scroll.target')
 sha256sums=('SKIP'
             '36922eafce5a24efebb960cc4ce04d33ab6d3a0f9ee00d077dff9c273a0bb65d'
             '703e2a17b65a30c1db432014b77710e2dfc0b55f075928617e00cd1ddd3ed456'
             '78aa9717b362028de392593ca8fb5664c53f531417505bac6431e9ca3bf1fb20'
             '3c0e62e13c110d61eb6ef2491a30274658945fb54e0b90a0443d5fdc6d97b809'
             'e7164977e81dc6d0b694aad6da915a8f3e8a89e2208982e3680251d43f67c5c0'
-            '476b8ca5ef07ff13905b5ad0e5821aafb9df5052755135f418ac4cc483c63fea'
-            '4a2f38b0247fc20b2bf7a33414576697cdd82d6327ef3cf786e8e1a21b6fc1d6')
+            '476b8ca5ef07ff13905b5ad0e5821aafb9df5052755135f418ac4cc483c63fea')
 
 pkgver() {
   cd "$srcdir/${pkgname}-src"
@@ -41,9 +39,6 @@ pkgver() {
 
 prepare() {
   cd "$srcdir/${pkgname}-src"
-
-  # Remember manually resized window sizes per app_id (for layout_default_{width,height} 0)
-  patch -Np1 -i "$srcdir/scroll-remember-manual-size.patch"
 
   # Comment out the default swaybar/scrollbar block (since noctalia is used)
   sed -i '/^bar {/,/^}/s/^/# /' config.in
