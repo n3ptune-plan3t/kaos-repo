@@ -1,5 +1,5 @@
 pkgname=brave
-pkgver=1.101.67
+pkgver=1.101.68
 pkgrel=1
 pkgdesc='Web browser that blocks ads and trackers by default (binary release)'
 arch=('x86_64')
@@ -13,7 +13,7 @@ source=("${pkgname}-${pkgver}.zip::https://github.com/brave/brave-browser/releas
         "${pkgname}.sh"
         "brave-browser.desktop")
 noextract=("${pkgname}-${pkgver}.zip")
-sha256sums=('5d4eea4e935fae41d41845c6ec176ebd8faafdc34d40083943d32a3914558062'
+sha256sums=('16025d66821f88489aea93993f71c5d8136b779d2cce02b4dad3e63694fc9947'
             'SKIP'
             'SKIP')
 options=(!strip)
