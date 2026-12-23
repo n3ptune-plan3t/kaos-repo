@@ -11,7 +11,7 @@
 #  - zip unpacked into its own folder, no pushd
 
 pkgname=brave-origin
-pkgver=1.101.67
+pkgver=1.101.68
 pkgrel=1
 pkgdesc='The minimalist browser from the makers of Brave (binary release)'
 arch=('x86_64')
@@ -25,7 +25,7 @@ source=("${pkgname}-${pkgver}.zip::https://github.com/brave/brave-browser/releas
         "${pkgname}.sh"
         "${pkgname}.desktop")
 noextract=("${pkgname}-${pkgver}.zip")
-sha256sums=('5bd7a0253c29dd5961969ecac4d78b67f36f96d787b6f4c11404bda9cc64dab8'
+sha256sums=('32ceec792f30572b810dd1d7976fa3039e01117ec94e25af6a665c211812177f'
             'SKIP'
             'SKIP')
 
