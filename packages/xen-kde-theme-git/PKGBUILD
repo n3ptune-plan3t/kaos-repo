@@ -1,0 +1,53 @@
+pkgname=xen-kde-theme-git
+pkgver=r2.0e150df
+pkgrel=1
+pkgdesc="Xen and Xen Dark theme family for Plasma 6 and Kvantum (n3ptune-plan3t fork)"
+arch=('any')
+url="https://github.com/n3ptune-plan3t/xen-kde-theme"
+license=('GPL3')
+depends=('kvantum-qt6' 'kwindowsystem6')
+makedepends=('git' 'python3')
+optdepends=('libplasma: Plasma style and global theme'
+            'konsole: terminal color scheme'
+            'yakuake: drop-down terminal skin'
+            'kate: syntax theme'
+            'plymouth: boot splash')
+provides=('xen-kde-theme')
+conflicts=('xen-kde-theme')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd "$pkgname"
+  # Optional tweaks: applied only once they are committed to the fork
+  for script in tune.py blur.py; do
+    if [[ -f $script ]]; then
+      python3 -B "$script"
+    fi
+  done
+}
+
+package() {
+  cd "$pkgname"
+  local stage="$srcdir/stage"
+  rm -rf "$stage"
+  python3 -B scripts/manage.py install --prefix "$stage"
+
+  # Drop the per-user installer's state; pacman tracks the files instead
+  rm -rf "$stage/share/xen-theme"
+
+  install -d "$pkgdir/usr/share"
+  cp -a --no-preserve=ownership "$stage/share/." "$pkgdir/usr/share/"
+  cp -a --no-preserve=ownership "$stage/config/Kvantum" "$pkgdir/usr/share/"
+
+  install -d "$pkgdir/usr/share/plymouth/themes"
+  cp -a --no-preserve=ownership plymouth/xen "$pkgdir/usr/share/plymouth/themes/"
+
+  install -d "$pkgdir/usr/share/licenses/$pkgname"
+  cp -a --no-preserve=ownership LICENSE LICENSE.md licenses/. "$pkgdir/usr/share/licenses/$pkgname/"
+}
