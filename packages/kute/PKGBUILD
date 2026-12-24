@@ -1,5 +1,5 @@
 pkgname=kute
-pkgver=0.1.6.1
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Texture-capable Qt6 Fusion alternative, Wayland blur/CSD engine and KDE-integrated platform theme"
 arch=('x86_64')
@@ -9,7 +9,7 @@ depends=('qt6-base' 'qt6-svg' 'qt6-declarative' 'qt6-wayland' 'wayland'
          'zlib' 'kconfig6' 'kcolorscheme' 'kiconthemes6')
 makedepends=('cmake' 'ninja' 'pkg-config')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/n3ptune-plan3t/Kute/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('f2b1520826cd226b40188aa446c93d20c7ba4b3afa802abf08ba4b56e5fad285')
+sha256sums=('0f376424cbc45c89e820fd4db8ca659fc0e66ffffa24c5309e5998c1ddfa729b')
 
 build() {
   cmake -B build -S Kute-$pkgver -G Ninja \
