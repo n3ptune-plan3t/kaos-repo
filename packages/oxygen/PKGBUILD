@@ -8,7 +8,7 @@ url='https://github.com/n3ptune-plan3t/oxygen'
 license=('LGPL')
 depends=('ki18n6' 'kconfig6' 'kguiaddons6' 'kwidgetsaddons6' 'kservice6' 'kcompletion6' 'frameworkintegration6'
          'kwindowsystem6' 'kcoreaddons6' 'kconfigwidgets6' 'kcmutils6' 'libplasma')
-makedepends=('extra-cmake-modules')
+makedepends=('extra-cmake-modules' 'gettext')
 source=("${pkgname}-${_commit}.tar.gz::https://github.com/n3ptune-plan3t/oxygen/archive/${_commit}.tar.gz")
 md5sums=('SKIP')
 
