@@ -1,5 +1,5 @@
 pkgname=kute
-pkgver=0.3.2
+pkgver=0.4.3
 pkgrel=1
 pkgdesc="Texture-capable Qt6 Fusion alternative, Wayland blur/CSD engine and KDE-integrated platform theme"
 arch=('x86_64')
@@ -13,7 +13,7 @@ optdepends=('gtk3: use the bundled Kute GTK 3 theme'
             'glib2: gsettings command for GTK settings sync'
             'gsettings-desktop-schemas: org.gnome.desktop.interface schema for GTK settings sync')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/n3ptune-plan3t/Kute/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('35084e9b610f0a968ae08e2e3dfbd86e7df484c21f47a77a596a00f909b20cc2')
+sha256sums=('6b6bf91392453d124ed69b1d93d25cd74a88633e5ed5e3a5dbd5c8375d89c9ff')
 
 build() {
   cmake -B build -S Kute-$pkgver -G Ninja \
@@ -24,7 +24,8 @@ build() {
     -DKUTE_ENABLE_KF6=ON \
     -DKUTE_ENABLE_DBUS=ON \
     -DKUTE_ENABLE_WAYLAND_BLUR=ON \
-    -DKUTE_BUILD_WAYLAND_DECORATION=ON
+    -DKUTE_BUILD_WAYLAND_DECORATION=ON \
+    -DKUTE_INSTALL_GTK_THEME=ON
   cmake --build build
 }
 
