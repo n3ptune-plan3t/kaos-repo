@@ -1,7 +1,7 @@
 pkgname=oxygen
 pkgver=6.8.80
-_commit=6675e8d86bfad367e903821e762858dd4e50b5a8
-pkgrel=2
+_commit=3fb96204c565bf7f0518cfc5880f3e915ebe7f2d
+pkgrel=3
 pkgdesc='Oxygen Style for Qt/KDE Applications (with Ozone patches)'
 arch=('x86_64')
 url='https://github.com/n3ptune-plan3t/oxygen'
@@ -11,6 +11,8 @@ depends=('ki18n6' 'kconfig6' 'kguiaddons6' 'kwidgetsaddons6' 'kservice6' 'kcompl
 makedepends=('extra-cmake-modules' 'gettext')
 source=("${pkgname}-${_commit}.tar.gz::https://github.com/n3ptune-plan3t/oxygen/archive/${_commit}.tar.gz")
 md5sums=('SKIP')
+conflicts=('oxygen')
+provides=('oxygen')
 
 prepare() {
   cd ${pkgname}-${_commit}
