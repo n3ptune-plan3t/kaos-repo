@@ -1,5 +1,5 @@
 pkgname=odin4
-pkgver=7.3.1
+pkgver=7.8.4
 pkgrel=1
 pkgdesc='Samsung firmware flashing tool (Odin protocol) with CLI and Qt6 GUI'
 arch=('x86_64')
@@ -7,14 +7,14 @@ url='https://github.com/Llucs/odin4'
 license=('Apache-2.0')
 depends=('crypto++' 'gcc-libs' 'glibc' 'libusb' 'qt6-base')
 makedepends=('cmake' 'ninja' 'imagemagick')
-# crypto++ is linked statically when libcryptopp.a is present
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Llucs/odin4/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('49a8461c86fbb865447b16c2706aafb2437d0dbc8df44b3238b5c87ab126d2ca')
+sha256sums=('596db02f607efde067b091c95df5629f91179e9234f8c82380935908d3f5fc2c')
 
 build() {
     cmake -S "${pkgname}-${pkgver}" -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=None \
         -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
         -DODIN4_BUILD_GUI=ON \
         -DODIN4_BUILD_TESTS=ON
@@ -26,14 +26,12 @@ check() {
 }
 
 package() {
+    DESTDIR="${pkgdir}" cmake --install build
+
     cd "${pkgname}-${pkgver}"
 
-    install -Dm0755 "${srcdir}/build/odin4"     "${pkgdir}/usr/bin/odin4"
-    install -Dm0755 "${srcdir}/build/odin4-gui" "${pkgdir}/usr/bin/odin4-gui"
-
     # udev: uaccess gives the logged-in user access; plugdev is not used on KaOS
-    sed '/^#/! s/, GROUP="plugdev"//' udev/60-odin4.rules > "${srcdir}/60-odin4.rules"
-    install -Dm0644 "${srcdir}/60-odin4.rules" \
+    sed -i '/^#/! s/, GROUP="plugdev"//' \
         "${pkgdir}/usr/lib/udev/rules.d/60-odin4.rules"
 
     # upstream ships no desktop entry or sized icon
@@ -55,6 +53,8 @@ EOF
     install -Dm0644 "${srcdir}/odin4.desktop" \
         "${pkgdir}/usr/share/applications/odin4.desktop"
 
+    # license goes to the licenses dir; keep the rest of the upstream docs
     install -Dm0644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
     install -Dm0644 NOTICE  "${pkgdir}/usr/share/licenses/${pkgname}/NOTICE"
+    rm -f "${pkgdir}/usr/share/doc/${pkgname}/LICENSE" "${pkgdir}/usr/share/doc/${pkgname}/NOTICE"
 }
