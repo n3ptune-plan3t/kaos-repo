@@ -1,4 +1,3 @@
-# Maintainer: n3ptune-plan3t
 pkgname=dux-qt-runtime
 pkgver=0.4.93
 pkgrel=1
@@ -12,6 +11,12 @@ provides=('dux-qt-base')
 options=('!debug' '!lto')
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
+
+prepare() {
+  # Qt already defines Vulkan::Headers; a second lookup fails with headers 1.4.369
+  sed -i 's/^find_package(VulkanHeaders REQUIRED)$/if(NOT TARGET Vulkan::Headers)\n\tfind_package(VulkanHeaders REQUIRED)\nendif()/' \
+    dux-qt-runtime/src/wayland/buffer/CMakeLists.txt
+}
 
 build() {
   cmake -S dux-qt-runtime -B build -G Ninja \
