@@ -1,0 +1,13 @@
+pkgname=dux-suite
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="Meta package: Dux Shell (DMS) and all Dux apps"
+arch=('any')
+url="https://github.com/duxlabs-dev"
+license=('MIT')
+depends=('dux-qt-runtime' 'dms' 'dux-files' 'dux-edit' 'dux-calendar'
+         'dux-greeter' 'dux-search' 'dux-gop' 'dux-icons')
+
+package() {
+  :
+}
