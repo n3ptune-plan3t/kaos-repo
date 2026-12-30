@@ -1,0 +1,61 @@
+pkgname=shojiwm
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Wayland compositor configured with TypeScript/TSX"
+arch=('x86_64')
+url="https://github.com/bea4dev/ShojiWM"
+license=('MIT')
+depends=('wayland' 'libxkbcommon' 'libinput' 'mesa' 'libglvnd' 'libdrm' 'seatd'
+         'systemd-dinit' 'pixman' 'lcms2' 'libdisplay-info' 'pipewire' 'dbus'
+         'xwayland' 'xcb-util-cursor' 'libcap' 'xdg-desktop-portal'
+         'xdg-desktop-portal-gtk' 'xdg-desktop-portal-kde')
+makedepends=('git' 'rust' 'clang' 'pkg-config' 'wayland-protocols')
+options=('!lto')
+install=shojiwm.install
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+prepare() {
+  cd ShojiWM
+  # dinit: talk to D-Bus only, never to systemd
+  local f=src/shojiwm_lib/src/activation_environment.rs
+  sed -i -e 's/&\["--systemd"\]/\&[]/' \
+         -e 's/Command::new("systemctl")/Command::new("true")/' "$f"
+  cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
+}
+
+build() {
+  cd ShojiWM
+  cargo build --release --frozen -p shoji_wm -p xdg-desktop-portal-shojiwm
+}
+
+package() {
+  cd ShojiWM
+  install -Dm755 -t "$pkgdir/usr/bin" target/release/shoji_wm \
+    target/release/xdg-desktop-portal-shojiwm dist/shojiwm-session
+
+  install -d "$pkgdir/usr/lib/shojiwm/packages" "$pkgdir/usr/share/shojiwm/default-config"
+  cp -r packages/shoji_wm "$pkgdir/usr/lib/shojiwm/packages/"
+  install -Dm644 -t "$pkgdir/usr/lib/shojiwm/tools" tools/decoration-runtime.ts
+  cp -r packages/config/. "$pkgdir/usr/share/shojiwm/default-config/"
+
+  install -Dm644 -t "$pkgdir/usr/share/wayland-sessions" dist/shojiwm.desktop
+  install -Dm644 -t "$pkgdir/usr/share/xdg-desktop-portal/portals" dist/shojiwm.portal
+  install -Dm644 -t "$pkgdir/usr/share/dbus-1/services" \
+    dist/org.freedesktop.impl.portal.desktop.shojiwm.service
+  sed -i '/^SystemdService=/d' \
+    "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.shojiwm.service"
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/xdg-desktop-portal/shojiwm-portals.conf" <<EOT
+[preferred]
+default=kde;gtk
+org.freedesktop.impl.portal.ScreenCast=shojiwm
+org.freedesktop.impl.portal.Screenshot=shojiwm
+org.freedesktop.impl.portal.Settings=kde;gtk
+org.freedesktop.impl.portal.Access=kde;gtk
+org.freedesktop.impl.portal.Notification=kde;gtk
+org.freedesktop.impl.portal.Secret=kwallet
+EOT
+
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+}
