@@ -1,7 +1,7 @@
 pkgname=oxygen
 pkgver=6.8.80
-_commit=5247c5c1903dc3fb472299872131a400ac379b2e
-pkgrel=4
+_commit=573e4f7ecbe8eb34973d96e5c7ab3171d10a30ff
+pkgrel=5
 pkgdesc='Oxygen Style for Qt/KDE Applications (with Ozone patches)'
 arch=('x86_64')
 url='https://github.com/n3ptune-plan3t/oxygen'
