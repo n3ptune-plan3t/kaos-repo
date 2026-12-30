@@ -1,0 +1,38 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dux-calendar
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="Dux Calendar app"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-calendar"
+license=('MIT')
+depends=('dux-qt-runtime' 'qt6-declarative' 'qt6-svg')
+makedepends=('git' 'go')
+optdepends=('libsecret: keyring storage' 'qt6-multimedia: reminder sounds')
+options=('!debug' '!lto')
+source=("dux-calendar-src::git+$url.git#tag=v$pkgver"
+        "dux-qml-common::git+https://github.com/duxlabs-dev/dux-qml-common.git")
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  cd dux-calendar-src
+  git submodule init dux-qml-common
+  git config submodule.dank-qml-common.url "$srcdir/dux-qml-common"
+  git -c protocol.file.allow=always submodule update dux-qml-common
+  cd core && GOPATH="$srcdir/gopath" go mod download -modcacherw
+}
+
+build() {
+  cd dux-calendar-src
+  export GOPATH="$srcdir/gopath" GOTOOLCHAIN=local
+  local goflags="-trimpath -mod=readonly -modcacherw"
+  make -C core completions VERSION="$pkgver" GOFLAGS="$goflags"
+}
+
+package() {
+  cd dux-calendar-src
+  make PREFIX=/usr DESTDIR="$pkgdir" install-bin install-icon install-desktop install-metainfo
+  make -C core PREFIX=/usr DESTDIR="$pkgdir" install-completions
+  install -Dm644 assets/systemd/dcal.service "$pkgdir/usr/lib/systemd/user/dcal.service"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,38 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dux-gop
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="System monitoring CLI and API"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-gop"
+license=('MIT')
+makedepends=('git' 'go')
+provides=('dgop')
+options=('!debug' '!lto')
+source=("dux-gop-src::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+prepare() {
+  cd dux-gop-src
+  GOPATH="$srcdir/gopath" go mod download -modcacherw
+}
+
+build() {
+  cd dux-gop-src
+  export GOPATH="$srcdir/gopath" GOTOOLCHAIN=local
+  local goflags="-trimpath -mod=readonly -modcacherw"
+  make build VERSION="$pkgver" GOFLAGS="$goflags"
+  local sh
+  for sh in bash zsh fish; do
+    bin/dgop completion $sh > dgop.$sh
+  done
+}
+
+package() {
+  cd dux-gop-src
+  install -Dm755 bin/dgop "$pkgdir/usr/bin/dgop"
+  install -Dm644 dgop.bash "$pkgdir/usr/share/bash-completion/completions/dgop"
+  install -Dm644 dgop.zsh "$pkgdir/usr/share/zsh/site-functions/_dgop"
+  install -Dm644 dgop.fish "$pkgdir/usr/share/fish/vendor_completions.d/dgop.fish"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,50 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dms
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="Dux Shell (DankMaterialShell) desktop shell for Wayland"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-shell"
+license=('MIT')
+depends=('dux-qt-runtime' 'qt6-declarative' 'qt6-svg' 'polkit' 'accountsservice')
+makedepends=('git' 'go')
+optdepends=('niri: compositor' 'mango: compositor' 'dux-gop: system monitoring' 'dux-search: file search' 'dux-icons: themed icons' 'dux-calendar: calendar' 'qt6-multimedia: sounds and media' 'qt6-imageformats: more image formats' 'kimageformats6: more image formats' 'networkmanager: network control' 'bluez: bluetooth' 'upower: battery status' 'power-profiles-daemon: power profiles' 'brightnessctl: backlight control' 'ddcutil: external monitor brightness' 'wl-clipboard: clipboard' 'cliphist: clipboard history')
+provides=('dankmaterialshell')
+options=('!debug' '!lto')
+source=("dms-src::git+$url.git#tag=v$pkgver"
+        "dux-qml-common::git+https://github.com/duxlabs-dev/dux-qml-common.git")
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  cd dms-src
+  git submodule init dux-qml-common
+  git config submodule.dank-qml-common.url "$srcdir/dux-qml-common"
+  git -c protocol.file.allow=always submodule update dux-qml-common
+  cd core && GOPATH="$srcdir/gopath" go mod download -modcacherw
+}
+
+build() {
+  cd dms-src
+  export GOPATH="$srcdir/gopath" GOTOOLCHAIN=local
+  local goflags="-trimpath -mod=readonly -modcacherw"
+  make -C core build-distro VERSION="$pkgver" GOFLAGS="$goflags"
+  local sh
+  for sh in bash zsh fish; do
+    core/bin/dms completion $sh > dms.$sh
+  done
+}
+
+package() {
+  cd dms-src
+  install -Dm755 core/bin/dms "$pkgdir/usr/bin/dms"
+  install -Dm644 dms.bash "$pkgdir/usr/share/bash-completion/completions/dms"
+  install -Dm644 dms.zsh "$pkgdir/usr/share/zsh/site-functions/_dms"
+  install -Dm644 dms.fish "$pkgdir/usr/share/fish/vendor_completions.d/dms.fish"
+  install -Dm644 assets/systemd/dms.service "$pkgdir/usr/lib/systemd/user/dms.service"
+  install -Dm644 assets/dev.duxlabs.shell.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/dev.duxlabs.shell.svg"
+  install -Dm644 -t "$pkgdir/usr/share/applications" assets/*.desktop
+  install -Dm644 assets/polkit/dev.duxlabs.shell.rules \
+    "$pkgdir/usr/share/polkit-1/rules.d/dev.duxlabs.shell.rules"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

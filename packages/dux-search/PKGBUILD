@@ -1,0 +1,40 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dux-search
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="Indexed filesystem search service"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-search"
+license=('MIT')
+makedepends=('git' 'go')
+provides=('danksearch')
+options=('!debug' '!lto')
+source=("dux-search-src::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+prepare() {
+  cd dux-search-src
+  GOPATH="$srcdir/gopath" go mod download -modcacherw
+}
+
+build() {
+  cd dux-search-src
+  export GOPATH="$srcdir/gopath" GOTOOLCHAIN=local
+  local goflags="-trimpath -mod=readonly -modcacherw"
+  make build VERSION="$pkgver" GOFLAGS="$goflags"
+  local sh
+  for sh in bash zsh fish; do
+    bin/dsearch completion $sh > dsearch.$sh
+  done
+}
+
+package() {
+  cd dux-search-src
+  install -Dm755 bin/dsearch "$pkgdir/usr/bin/dsearch"
+  install -Dm644 dsearch.bash "$pkgdir/usr/share/bash-completion/completions/dsearch"
+  install -Dm644 dsearch.zsh "$pkgdir/usr/share/zsh/site-functions/_dsearch"
+  install -Dm644 dsearch.fish "$pkgdir/usr/share/fish/vendor_completions.d/dsearch.fish"
+  sed 's|/usr/local/bin|/usr/bin|' assets/dsearch.service > dsearch.service
+  install -Dm644 dsearch.service "$pkgdir/usr/lib/systemd/user/dsearch.service"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

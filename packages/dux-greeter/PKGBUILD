@@ -1,0 +1,40 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dux-greeter
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="Dux greeter for greetd"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-greeter"
+license=('MIT')
+depends=('dux-qt-runtime' 'qt6-declarative' 'qt6-svg' 'greetd')
+makedepends=('git' 'go')
+optdepends=('niri: compositor' 'mango: compositor' 'accountsservice: user avatars')
+options=('!debug' '!lto')
+source=("dux-greeter-src::git+$url.git#tag=v$pkgver"
+        "dux-qml-common::git+https://github.com/duxlabs-dev/dux-qml-common.git")
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  cd dux-greeter-src
+  git submodule init dux-qml-common
+  git config submodule.dank-qml-common.url "$srcdir/dux-qml-common"
+  git -c protocol.file.allow=always submodule update dux-qml-common
+  cd core && GOPATH="$srcdir/gopath" go mod download -modcacherw
+}
+
+build() {
+  cd dux-greeter-src
+  export GOPATH="$srcdir/gopath" GOTOOLCHAIN=local
+  local goflags="-trimpath -mod=readonly -modcacherw"
+  make -C core completions VERSION="$pkgver" GOFLAGS="$goflags"
+}
+
+package() {
+  cd dux-greeter-src
+  make PREFIX=/usr DESTDIR="$pkgdir" install-bin
+  make -C core PREFIX=/usr DESTDIR="$pkgdir" install-completions
+  install -Dm644 assets/systemd/sysusers-dms-greeter.conf "$pkgdir/usr/lib/sysusers.d/dms-greeter.conf"
+  install -Dm644 assets/systemd/tmpfiles-dms-greeter.conf "$pkgdir/usr/lib/tmpfiles.d/dms-greeter.conf"
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname/examples" assets/examples/*
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

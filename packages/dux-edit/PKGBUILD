@@ -1,0 +1,35 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dux-edit
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="Dux Edit text editor"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-edit"
+license=('MIT')
+depends=('dux-qt-runtime' 'qt6-declarative' 'qt6-svg' 'polkit')
+makedepends=('git' 'go')
+options=('!debug' '!lto')
+source=("dux-edit-src::git+$url.git#tag=v$pkgver"
+        "dux-qml-common::git+https://github.com/duxlabs-dev/dux-qml-common.git")
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  cd dux-edit-src
+  git submodule init dux-qml-common
+  git config submodule.dux-qml-common.url "$srcdir/dux-qml-common"
+  git -c protocol.file.allow=always submodule update dux-qml-common
+  cd core && GOPATH="$srcdir/gopath" go mod download -modcacherw
+}
+
+build() {
+  cd dux-edit-src
+  export GOPATH="$srcdir/gopath" GOTOOLCHAIN=local
+  local goflags="-trimpath -mod=readonly -modcacherw"
+  make -C core build VERSION="$pkgver" GOFLAGS="$goflags"
+}
+
+package() {
+  cd dux-edit-src
+  make PREFIX=/usr DESTDIR="$pkgdir" install
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

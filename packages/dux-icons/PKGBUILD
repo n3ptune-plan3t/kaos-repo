@@ -1,0 +1,31 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dux-icons
+pkgver=2.2.2
+pkgrel=1
+pkgdesc="Icon theme generator that follows Material colors"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-icons"
+license=('MIT')
+makedepends=('git' 'go')
+options=('!debug' '!lto')
+source=("dux-icons-src::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+prepare() {
+  cd dux-icons-src
+  GOPATH="$srcdir/gopath" go mod download -modcacherw
+}
+
+build() {
+  cd dux-icons-src
+  export GOPATH="$srcdir/gopath" GOTOOLCHAIN=local
+  local goflags="-trimpath -mod=readonly -modcacherw"
+  CGO_ENABLED=0 GOFLAGS="$goflags" go build -o bin/dux-icons ./cmd/dux-icons
+}
+
+package() {
+  cd dux-icons-src
+  install -Dm755 bin/dux-icons "$pkgdir/usr/bin/dux-icons"
+  install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
