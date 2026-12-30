@@ -1,0 +1,30 @@
+# Maintainer: n3ptune-plan3t
+pkgname=dux-qt-runtime
+pkgver=0.4.93
+pkgrel=1
+pkgdesc="Quickshell runtime library for Dux apps"
+arch=('x86_64')
+url="https://github.com/duxlabs-dev/dux-qt-runtime"
+license=('LGPL3')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-svg' 'qt6-shadertools' 'wayland' 'libxkbcommon' 'libxcb' 'libdrm' 'mesa' 'libglvnd' 'pipewire' 'polkit' 'glib2' 'pam')
+makedepends=('git' 'cmake' 'ninja' 'pkg-config' 'cli11' 'spirv-tools' 'vulkan-headers' 'wayland-protocols')
+provides=('dux-qt-base')
+options=('!debug' '!lto')
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S dux-qt-runtime -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCRASH_HANDLER=OFF \
+    -DDUX_QT_BASE_COMPAT=OFF \
+    -DDISTRIBUTOR=KaOS \
+    -DGIT_REVISION="v$pkgver"
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
