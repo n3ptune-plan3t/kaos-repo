@@ -1,6 +1,6 @@
 pkgname=oxygen
 pkgver=6.8.80
-_commit=e1aa413d4f763cdc31e05ed75624ce99231dac87
+_commit=55accb3dbc52f73ebaafcd3578a9d048a1634db7
 pkgrel=7
 pkgdesc='Oxygen Style for Qt/KDE Applications (with Carbon patches)'
 arch=('x86_64')
