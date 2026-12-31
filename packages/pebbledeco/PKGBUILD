@@ -1,17 +1,17 @@
 pkgname=pebbledeco
-pkgver=r1.7053a13
+pkgver=r1.0031b47
 pkgrel=1
 pkgdesc="Qt6 Wayland client-side decoration plugin"
 arch=('x86_64')
 url="https://github.com/n3ptune-plan3t/pebbledeco"
 license=('unknown')
 depends=('qt6-base' 'qt6-wayland')
-makedepends=('git' 'cmake' 'ninja' 'wayland')
-source=("git+${url}.git#commit=7053a136cbb315623a5d734baa86aa0970c3e88d")
+makedepends=('git' 'cmake' 'wayland' 'libxkbcommon' 'mesa')
+source=("git+${url}.git#commit=0031b4765da7336761adc79c90f438908e097a78")
 md5sums=('SKIP')
 
 build() {
-  cmake -S "$pkgname" -B build -G Ninja \
+  cmake -S "$pkgname" -B build \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build
