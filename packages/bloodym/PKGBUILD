@@ -1,0 +1,26 @@
+pkgname=bloodym
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Terminal YouTube Music player"
+arch=('x86_64')
+url="https://github.com/gusquadri/bloodym"
+license=('MIT' 'LGPL')
+depends=('glibc' 'gnutls' 'pulseaudio' 'ca-certificates')
+options=('!strip')
+source=("$pkgname-$pkgver-amd64.deb::$url/releases/download/v$pkgver/Bloodym-amd64.deb")
+sha256sums=('2087030a4bfd4c4515644cbac42235a4897f2cd37813cca32a238ad1b82707ef')
+
+package() {
+  mkdir -p root
+  bsdtar -xf data.tar.zst -C root
+
+  # TUI only: the binary plus its bundled FFmpeg (found via $ORIGIN/../lib)
+  local app=root/usr/lib/bloodym dest="$pkgdir/usr/lib/bloodym"
+  install -Dm755 "$app/bin/bloodym" "$dest/bin/bloodym"
+  install -d "$dest/lib" "$pkgdir/usr/bin"
+  cp -a "$app"/lib/lib{av,sw}*.so* "$dest/lib/"
+  ln -s ../lib/bloodym/bin/bloodym "$pkgdir/usr/bin/bloodym"
+
+  cd root/usr/share/doc/bloodym
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE FFmpeg-LGPL.txt
+}
