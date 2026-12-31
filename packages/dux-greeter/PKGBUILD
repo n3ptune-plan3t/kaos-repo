@@ -1,7 +1,7 @@
 # Maintainer: n3ptune-plan3t
 pkgname=dux-greeter
 pkgver=2.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="Dux greeter for greetd"
 arch=('x86_64')
 url="https://github.com/duxlabs-dev/dux-greeter"
@@ -20,6 +20,8 @@ prepare() {
   git config submodule.dank-qml-common.url "$srcdir/dux-qml-common"
   git -c protocol.file.allow=always submodule update dux-qml-common
   cd core && GOPATH="$srcdir/gopath" go mod download -modcacherw
+  # KaOS duktape is not linked against libm, so load libm at program start
+  printf 'package main\n\n//go:cgo_import_dynamic _ _ "libm.so.6"\n' > cmd/dms-greeter/kaos_libm.go
 }
 
 build() {
