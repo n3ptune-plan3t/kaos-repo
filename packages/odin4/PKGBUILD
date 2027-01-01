@@ -1,5 +1,5 @@
 pkgname=odin4
-pkgver=7.8.4
+pkgver=7.9.0
 pkgrel=1
 pkgdesc='Samsung firmware flashing tool (Odin protocol) with CLI and Qt6 GUI'
 arch=('x86_64')
@@ -8,7 +8,7 @@ license=('Apache-2.0')
 depends=('crypto++' 'gcc-libs' 'glibc' 'libusb' 'qt6-base')
 makedepends=('cmake' 'ninja' 'imagemagick')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Llucs/odin4/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('596db02f607efde067b091c95df5629f91179e9234f8c82380935908d3f5fc2c')
+sha256sums=('3df90c5449c590acf9d3ae17931acc01c033561a3c6c7b3abe5335e8faded30d')
 
 build() {
     cmake -S "${pkgname}-${pkgver}" -B build -G Ninja \
