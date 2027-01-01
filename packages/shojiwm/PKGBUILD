@@ -1,26 +1,43 @@
 pkgname=shojiwm
 pkgver=1.0.0
-pkgrel=1
+pkgrel=3
 pkgdesc="Wayland compositor configured with TypeScript/TSX"
 arch=('x86_64')
 url="https://github.com/bea4dev/ShojiWM"
 license=('MIT')
 depends=('wayland' 'libxkbcommon' 'libinput' 'mesa' 'libglvnd' 'libdrm' 'seatd'
          'systemd-dinit' 'pixman' 'lcms2' 'libdisplay-info' 'pipewire' 'dbus'
-         'xwayland' 'xcb-util-cursor' 'libcap' 'xdg-desktop-portal'
+         'xwayland' 'xcb-util-cursor' 'libcap' 'dinit' 'kwallet6' 'kwallet-pam' 'xdg-desktop-portal'
          'xdg-desktop-portal-gtk' 'xdg-desktop-portal-kde')
 makedepends=('git' 'rust' 'clang' 'pkg-config' 'wayland-protocols')
 options=('!lto')
+optdepends=('qt6ct: Qt theming (QT_QPA_PLATFORMTHEME)'
+            'shoji-bar-4: bar, launcher, notifications and lock screen')
+backup=('etc/shojiwm/environment')
 install=shojiwm.install
-source=("git+$url.git#tag=v$pkgver")
-sha256sums=('SKIP')
+source=("git+$url.git#tag=v$pkgver"
+        'shojiwm-dinit.patch'
+        'shojiwm-session'
+        'shojiwm.dinit'
+        'shojiwm.target'
+        'shojiwm-kwallet.dinit'
+        'shojiwm-kwallet'
+        'environment'
+        'shojiwm-portals.conf')
+sha256sums=('SKIP'
+            '5ca5e768adaa730a00b2f2416e7115cd8133055df791076ba21285a0583da789'
+            'ea7477f14c061c6ac4b2b1e12bc99c13fe7b0c23d749a2bc9c08950473a6d946'
+            '5bea2d36e09cd2a747ccfac074d962dde6b100d72cb3f56b4f6dd5f3ce1fc5b1'
+            'bdcc6df5fea5623c7f86ee77e6087d6c3f001a8ff5c4e8967ccf83e3bbaa7da8'
+            'cbde923fb9bf50975df02d20c1139985e966cc56cf466740e390428e9b33ca50'
+            'c38d86fc23bd3b4678204c748b1bd91521fb36c9998d6e3e832f99e08b595fb5'
+            '7f6571e477663217798a51f7bda18ec7693b8585efc0f268172156fb8c4370c4'
+            '04d8553c25ec21abf9a7360057e6c04dd0fd3610b017ff5ce63732c53c795ac7')
 
 prepare() {
   cd ShojiWM
-  # dinit: talk to D-Bus only, never to systemd
-  local f=src/shojiwm_lib/src/activation_environment.rs
-  sed -i -e 's/&\["--systemd"\]/\&[]/' \
-         -e 's/Command::new("systemctl")/Command::new("true")/' "$f"
+  # dinit instead of systemd: environment and readiness
+  patch -Np1 -i "$srcdir/shojiwm-dinit.patch"
   cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
 }
 
@@ -32,7 +49,7 @@ build() {
 package() {
   cd ShojiWM
   install -Dm755 -t "$pkgdir/usr/bin" target/release/shoji_wm \
-    target/release/xdg-desktop-portal-shojiwm dist/shojiwm-session
+    target/release/xdg-desktop-portal-shojiwm "$srcdir/shojiwm-session"
 
   install -d "$pkgdir/usr/lib/shojiwm/packages" "$pkgdir/usr/share/shojiwm/default-config"
   cp -r packages/shoji_wm "$pkgdir/usr/lib/shojiwm/packages/"
@@ -46,16 +63,15 @@ package() {
   sed -i '/^SystemdService=/d' \
     "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.shojiwm.service"
 
-  install -Dm644 /dev/stdin "$pkgdir/usr/share/xdg-desktop-portal/shojiwm-portals.conf" <<EOT
-[preferred]
-default=kde;gtk
-org.freedesktop.impl.portal.ScreenCast=shojiwm
-org.freedesktop.impl.portal.Screenshot=shojiwm
-org.freedesktop.impl.portal.Settings=kde;gtk
-org.freedesktop.impl.portal.Access=kde;gtk
-org.freedesktop.impl.portal.Notification=kde;gtk
-org.freedesktop.impl.portal.Secret=kwallet
-EOT
+  install -Dm644 -t "$pkgdir/usr/share/xdg-desktop-portal" "$srcdir/shojiwm-portals.conf"
+
+  # dinit session and KWallet integration
+  install -Dm755 dist/shojiwm-session "$pkgdir/usr/lib/shojiwm/shojiwm-launch"
+  install -Dm755 -t "$pkgdir/usr/lib/shojiwm" "$srcdir/shojiwm-kwallet"
+  install -Dm644 -t "$pkgdir/etc/shojiwm" "$srcdir/environment"
+  install -Dm644 "$srcdir/shojiwm.dinit" "$pkgdir/etc/dinit.d/user/shojiwm"
+  install -Dm644 "$srcdir/shojiwm.target" "$pkgdir/etc/dinit.d/user/shojiwm.target"
+  install -Dm644 "$srcdir/shojiwm-kwallet.dinit" "$pkgdir/etc/dinit.d/user/shojiwm-kwallet"
 
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
 }

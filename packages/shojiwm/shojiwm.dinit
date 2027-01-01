@@ -1,0 +1,7 @@
+type               = process
+command            = /usr/lib/shojiwm/shojiwm-launch
+restart            = false
+working-dir        = $HOME
+ready-notification = pipevar:SHOJI_NOTIFY_FD
+logfile            = $HOME/.local/share/shojiwm/shojiwm.log
+depends-on:         dbus

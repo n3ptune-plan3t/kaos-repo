@@ -1,0 +1,62 @@
+#!/bin/sh
+
+# Session environment: system defaults, then per-user overrides.
+[ -r /etc/shojiwm/environment ] && . /etc/shojiwm/environment
+[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/shojiwm/environment" ] && \
+  . "${XDG_CONFIG_HOME:-$HOME/.config}/shojiwm/environment"
+
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-ShojiWM}"
+export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-ShojiWM}"
+
+vars="WAYLAND_DISPLAY DISPLAY SHOJIWM_SOCKET XDG_CURRENT_DESKTOP
+      XDG_SESSION_DESKTOP XDG_SESSION_TYPE QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME"
+
+cleanup() {
+  dinitctl --user --quiet stop shojiwm.target 2>/dev/null
+  dinitctl --user --quiet unsetenv $vars 2>/dev/null
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment $(printf '%s= ' $vars)
+  fi
+}
+
+# Use dinit supervision when user dinit is active and no custom flags are passed
+if [ $# -eq 0 ] && command -v dinitctl >/dev/null 2>&1 && dinitctl --user list >/dev/null 2>&1; then
+  # Import the whole login environment (XDG_SESSION_ID, PAM_KWALLET5_LOGIN, PATH, ...)
+  awk 'BEGIN{for(v in ENVIRON) if (v != "AWKPATH" && v != "AWKLIBPATH") print v}' 2>/dev/null | \
+    xargs dinitctl --quiet --user setenv 2>/dev/null
+
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --all >/dev/null 2>&1
+  fi
+
+  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/shojiwm"
+
+  trap 'cleanup; exit 0' TERM HUP INT
+
+  if dinitctl --user start shojiwm.target; then
+    while dinitctl --user is-started shojiwm >/dev/null 2>&1; do
+      sleep 1
+    done
+    status=0
+  else
+    status=$?
+  fi
+
+  cleanup
+  exit "$status"
+fi
+
+# Fallback: direct unsupervised launch
+/usr/lib/shojiwm/shojiwm-launch "$@" &
+pid=$!
+trap 'kill -TERM "$pid" 2>/dev/null' TERM HUP INT
+wait "$pid"
+status=$?
+if kill -0 "$pid" 2>/dev/null; then
+  wait "$pid"
+  status=$?
+fi
+
+cleanup
+exit "$status"

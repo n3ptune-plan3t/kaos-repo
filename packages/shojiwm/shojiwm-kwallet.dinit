@@ -1,0 +1,4 @@
+type       = scripted
+command    = /usr/lib/shojiwm/shojiwm-kwallet
+restart    = false
+depends-on: shojiwm

@@ -1,0 +1,97 @@
+diff --git a/src/shojiwm_lib/src/activation_environment.rs b/src/shojiwm_lib/src/activation_environment.rs
+index 3b528fd..6dff81b 100644
+--- a/src/shojiwm_lib/src/activation_environment.rs
++++ b/src/shojiwm_lib/src/activation_environment.rs
+@@ -59,28 +59,15 @@ pub fn publish_activation_environment_keys(reason: &'static str, keys: &[&str])
+         return;
+     }
+ 
+-    let systemd_result = run_dbus_update_activation_environment(&["--systemd"], &keys);
+-    match systemd_result {
++    match Command::new("dinitctl")
++        .args(["--user", "setenv"])
++        .args(&keys)
++        .output()
++    {
+         Ok(output) if output.status.success() => {
+-            debug!(?keys, reason, "published systemd activation environment");
+-        }
+-        Ok(output) => {
+-            debug!(
+-                ?keys,
+-                reason,
+-                status = ?output.status,
+-                stderr = %String::from_utf8_lossy(&output.stderr),
+-                "systemd activation environment update failed; trying D-Bus fallback"
+-            );
+-        }
+-        Err(error) => {
+-            debug!(
+-                ?keys,
+-                reason,
+-                ?error,
+-                "failed to run systemd activation environment update; trying D-Bus fallback"
+-            );
++            debug!(?keys, reason, "published dinit environment");
+         }
++        result => debug!(?keys, reason, ?result, "failed to publish dinit environment"),
+     }
+ 
+     match run_dbus_update_activation_environment(&[], &keys) {
+@@ -105,6 +92,24 @@ pub fn publish_activation_environment_keys(reason: &'static str, keys: &[&str])
+             );
+         }
+     }
++
++    if keys.contains(&"WAYLAND_DISPLAY") {
++        notify_ready();
++    }
++}
++
++/// Tell dinit (`ready-notification = pipevar:SHOJI_NOTIFY_FD`) once that the session is up.
++fn notify_ready() {
++    static ONCE: std::sync::Once = std::sync::Once::new();
++    ONCE.call_once(|| {
++        let fd = std::env::var("SHOJI_NOTIFY_FD")
++            .ok()
++            .and_then(|value| value.parse::<i32>().ok());
++        if let Some(fd) = fd {
++            // SAFETY: writes one byte to a descriptor handed to us by dinit.
++            unsafe { libc::write(fd, b"\n".as_ptr().cast(), 1) };
++        }
++    });
+ }
+ 
+ /// Withdraw `keys` from the systemd and D-Bus activation environments, after
+@@ -125,26 +130,26 @@ pub fn withdraw_activation_environment_keys(reason: &'static str, keys: &[&str])
+         return;
+     }
+ 
+-    match Command::new("systemctl")
+-        .args(["--user", "unset-environment"])
++    match Command::new("dinitctl")
++        .args(["--user", "unsetenv"])
+         .args(&keys)
+         .output()
+     {
+         Ok(output) if output.status.success() => {
+-            debug!(?keys, reason, "withdrew systemd activation environment");
++            debug!(?keys, reason, "withdrew dinit environment");
+         }
+         Ok(output) => debug!(
+             ?keys,
+             reason,
+             status = ?output.status,
+             stderr = %String::from_utf8_lossy(&output.stderr),
+-            "failed to withdraw systemd activation environment"
++            "failed to withdraw dinit environment"
+         ),
+         Err(error) => debug!(
+             ?keys,
+             reason,
+             ?error,
+-            "failed to run systemctl to withdraw activation environment"
++            "failed to run dinitctl"
+         ),
+     }
+ 
