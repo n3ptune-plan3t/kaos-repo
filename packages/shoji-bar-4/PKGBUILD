@@ -1,6 +1,6 @@
 pkgname=shoji-bar-4
 pkgver=0.1.0.r80.158cb87
-pkgrel=1
+pkgrel=2
 pkgdesc="Material 3 Expressive desktop shell for ShojiWM"
 arch=('x86_64')
 url="https://github.com/bea4dev/shoji-bar-4"
