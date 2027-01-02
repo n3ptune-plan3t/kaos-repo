@@ -1,9 +1,9 @@
 # Binary repack of Niccolò Venerandi's Tokamak (https://tokam.ac)
 # pkgver, _raw and the first checksum are written by ./update.sh
 pkgname=tokamak-bin
-pkgver=0
+pkgver=202612310254
 pkgrel=1
-_raw=''
+_raw='202612312110/tokamak-202612310254.raw'
 _erofs=1.9.4
 pkgdesc="Experimental Tokamak Plasma desktop in /opt/tokamak, as a separate Wayland session"
 arch=('x86_64')
@@ -26,7 +26,7 @@ source=("tokamak-$pkgver.raw::https://download.tokam.ac/updates/v1/files/$_raw"
         'tokamak-kaos-session'
         'tokamak.desktop')
 noextract=("tokamak-$pkgver.raw")
-sha256sums=('SKIP'
+sha256sums=('4dfa3d1efcd1f90a8f3268651cc84f9ab865927a3b24cf2554944c652e85f660'
             '7d135aa2550326a5acf20f53c518aea5a8900015ce50700044e40f818c31dd80'
             'SKIP'
             'SKIP')
