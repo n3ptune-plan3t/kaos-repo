@@ -1,0 +1,9 @@
+post_install() {
+  echo "==> Reload D-Bus policy, then enable the daemon:"
+  echo "    sudo dbus-send --system --type=method_call --dest=org.freedesktop.DBus / org.freedesktop.DBus.ReloadConfig"
+  echo "    sudo dinitctl enable hp15s-powerd"
+}
+
+post_upgrade() {
+  echo "==> Restart the daemon: sudo dinitctl restart hp15s-powerd"
+}
