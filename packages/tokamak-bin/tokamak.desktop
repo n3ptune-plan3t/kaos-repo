@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Tokamak
+Comment=Experimental Tokamak Plasma session
+Exec=/usr/bin/tokamak-kaos-session
+TryExec=/usr/bin/tokamak-kaos-session
+DesktopNames=KDE
+Type=Application

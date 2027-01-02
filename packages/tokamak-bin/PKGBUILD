@@ -1,0 +1,82 @@
+# Binary repack of Niccolò Venerandi's Tokamak (https://tokam.ac)
+# pkgver, _raw and the first checksum are written by ./update.sh
+pkgname=tokamak-bin
+pkgver=0
+pkgrel=1
+_raw=''
+_erofs=1.9.4
+pkgdesc="Experimental Tokamak Plasma desktop in /opt/tokamak, as a separate Wayland session"
+arch=('x86_64')
+url="https://tokam.ac"
+license=('GPL' 'LGPL')
+# Tokamak uses Qt private API, so stay on the Qt minor it was built with
+depends=('qt6-base>=6.12.1' 'qt6-base<6.13' 'qt6-declarative' 'qt6-wayland' 'qt6-svg'
+         'qt6-5compat' 'qt6-multimedia' 'qt6-shadertools' 'qt6-positioning'
+         'qt6-sensors' 'qt6-speech' 'qcoro-qt6' 'polkit-qt6'
+         'kio6' 'kcmutils6' 'kdeclarative6' 'knewstuff6' 'krunner6' 'ktexteditor6'
+         'libplasma' 'ksvg' 'kirigami6' 'kirigami-addons' 'kpipewire' 'baloo6' 'prison6'
+         'networkmanager-qt6' 'modemmanager-qt6' 'bluez-qt6' 'libqalculate'
+         'wayland' 'xwayland' 'mesa' 'libdrm' 'libinput' 'libdisplay-info' 'libepoxy'
+         'lcms2' 'libxcvt' 'libcanberra' 'libcap' 'pipewire' 'dbus' 'breeze-icons')
+makedepends=('autoconf' 'automake' 'libtool' 'pkg-config' 'lz4' 'zstd' 'xz' 'zlib' 'util-linux')
+provides=('tokamak')
+options=('!strip' '!debug')
+source=("tokamak-$pkgver.raw::https://download.tokam.ac/updates/v1/files/$_raw"
+        "erofs-utils-$_erofs.tar.gz::https://github.com/erofs/erofs-utils/archive/refs/tags/v$_erofs.tar.gz"
+        'tokamak-kaos-session'
+        'tokamak.desktop')
+noextract=("tokamak-$pkgver.raw")
+sha256sums=('SKIP'
+            '7d135aa2550326a5acf20f53c518aea5a8900015ce50700044e40f818c31dd80'
+            'SKIP'
+            'SKIP')
+
+build() {
+  # erofs-utils is not in the KaOS repos; build it only to unpack the image
+  cd "erofs-utils-$_erofs"
+  ./autogen.sh
+  ./configure --disable-fuse
+  make
+}
+
+package() {
+  [[ -n $_raw ]] || { echo "Run ./update.sh first"; return 1; }
+  rm -rf root
+  "erofs-utils-$_erofs/fsck/fsck.erofs" --extract="$srcdir/root" "tokamak-$pkgver.raw"
+
+  install -d "$pkgdir/opt"
+  cp -a root/opt/tokamak "$pkgdir/opt/tokamak"
+  chmod -R u+w,go+rX "$pkgdir/opt/tokamak"
+
+  local tk="$pkgdir/opt/tokamak" f miss bad=0
+  for f in bin/startplasma-wayland bin/kwin_wayland bin/plasmashell bin/plasma_session; do
+    [[ -x $tk/$f ]] || { echo "ERROR: image has no $f"; return 1; }
+  done
+
+  # report every unresolved library; stop only if a core program is broken
+  while IFS= read -r -d '' f; do
+    [[ $(head -c4 "$f" | tr -d '\0') == $'\x7fELF' ]] || continue
+    miss=$(LD_LIBRARY_PATH="$tk/lib" ldd "$f" 2>&1 | grep 'not found' || true)
+    [[ -z $miss ]] && continue
+    printf 'MISSING in %s:\n%s\n' "${f#"$pkgdir"}" "$miss"
+    case ${f#"$tk"/} in
+      bin/startplasma-wayland|bin/kwin_wayland|bin/plasmashell|bin/plasma_session) bad=1 ;;
+    esac
+  done < <(find "$tk" -type f \( -perm -u+x -o -name '*.so*' \) -print0)
+  (( bad == 0 )) || { echo "ERROR: add the packages providing the libraries above to depends"; return 1; }
+
+  # used by the launcher: KaOS has no systemd user manager
+  install -d "$tk/etc/kaos-xdg"
+  printf '[General]\nsystemdBoot=false\n' > "$tk/etc/kaos-xdg/startkderc"
+
+  install -Dm755 tokamak-kaos-session "$pkgdir/usr/bin/tokamak-kaos-session"
+  install -Dm644 tokamak.desktop "$pkgdir/usr/share/wayland-sessions/tokamak.desktop"
+
+  # icons, colors and wallpapers are also usable from niri or scroll
+  install -d "$pkgdir"/usr/share/{icons,color-schemes,wallpapers}
+  for f in "$tk"/share/icons/tokamak* "$tk"/share/color-schemes/Tokamak*.colors \
+           "$tk"/share/wallpapers/Glass*; do
+    [[ -e $f ]] || continue
+    ln -s "${f#"$pkgdir"}" "$pkgdir/usr/share/$(basename "$(dirname "$f")")/$(basename "$f")"
+  done
+}
