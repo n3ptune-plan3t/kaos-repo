@@ -1,0 +1,68 @@
+# Maintainer: Plawan (n3ptune-plan3t)
+
+pkgname=hp15s-powerd
+pkgver=r3.5dbbb16
+pkgrel=1
+pkgdesc="Event-driven power-profiles-daemon replacement for the HP 15s, with CLI/TUI and QML GUI"
+arch=('x86_64')
+url="https://github.com/n3ptune-plan3t/hp15s-powerd"
+license=('custom:unknown')
+depends=('bash' 'qt6-base' 'qt6-declarative' 'dbus' 'dinit' 'polkit')
+makedepends=('git' 'cmake')
+optdepends=('iw: Wi-Fi power saving control')
+conflicts=('power-profiles-daemon')
+provides=('power-profiles-daemon')
+install=$pkgname.install
+_commit=5dbbb166f1ed32fa9f0e13c0111ccae1b9b1a705
+source=("$pkgname::git+$url.git#commit=$_commit")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$pkgname"
+
+  # packaged paths
+  sed -i 's|/usr/local/bin/|/usr/bin/|g' main.cpp gui/main.cpp
+
+  # set -e fixes: missing GPU/ABM nodes and silent mode must not fail
+  sed -i \
+    -e 's/\[\[ -n "$GPU_LEVEL" \]\] && write_if_writable/[[ -z "$GPU_LEVEL" ]] || write_if_writable/' \
+    -e 's/\[\[ -n "$ABM_FILE" \]\] && write_if_writable/[[ -z "$ABM_FILE" ]] || write_if_writable/' \
+    -e '/^apply_profile() {/,/^}/ s/^    esac$/    esac\n    return 0/' \
+    hp15s-power
+}
+
+build() {
+  cmake -S "$pkgname" -B build \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+
+  cmake -S "$pkgname/gui" -B build-gui \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build-gui
+}
+
+package() {
+  install -Dm755 build/hp15s-powerd -t "$pkgdir/usr/bin/"
+  install -Dm755 build-gui/hp15s-power-gui -t "$pkgdir/usr/bin/"
+  install -Dm755 "$pkgname/hp15s-power" -t "$pkgdir/usr/bin/"
+  ln -s hp15s-power "$pkgdir/usr/bin/powerprofilesctl"
+
+  install -Dm644 "$pkgname/hp15s-powerd.conf" -t "$pkgdir/usr/share/dbus-1/system.d/"
+  install -Dm644 "$pkgname/hp15s-powerd.dinit" "$pkgdir/etc/dinit.d/hp15s-powerd"
+  install -dm755 "$pkgdir/var/lib/hp15s-power"
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/hp15s-power-gui.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=HP 15s Power
+Comment=Switch power profiles
+Exec=hp15s-power-gui
+Icon=preferences-system-power-management
+Categories=Qt;System;Settings;
+DESKTOP
+}
